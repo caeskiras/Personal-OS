@@ -60,6 +60,8 @@ if (mini) {
   const dir = 'dist/app'
   const version = createHash('sha256').update(outputFiles[0].contents).update(css).digest('hex').slice(0,12)
   await mkdir(dir, { recursive: true })
+  const { default: sharp } = await import('sharp')
+  await sharp('mini/brand.svg').jpeg({ quality: 94 }).toFile(dir + '/avatar.jpg')
   await writeFile(dir + '/licenses.txt', notices.join('\n\n'))
   await writeFile(dir + '/app.js', outputFiles[0].contents)
   await writeFile(dir + '/app.css', css)
@@ -69,7 +71,8 @@ if (mini) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://telegram.org/js/; connect-src https://mufkxhjbcmudjfhgofpu.supabase.co/functions/v1/pos-sync; style-src 'self' 'unsafe-inline'; img-src data: blob:; media-src blob: data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://telegram.org/js/telegram-web-app.js; connect-src https://mufkxhjbcmudjfhgofpu.supabase.co/functions/v1/pos-sync; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob: data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="./avatar.jpg">
 <title>Personal OS</title>
 <link rel="stylesheet" href="./app.css?v=${version}">
 <script defer src="./app.js?v=${version}"></script>

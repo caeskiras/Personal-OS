@@ -4,7 +4,7 @@
 
 ## Accounts and storage
 
-In Telegram the Mini App sends signed launch data to the Supabase `pos-sync` function over HTTPS. The function checks [Telegram's Ed25519 signature](https://core.telegram.org/bots/webapps#validating-data-for-third-party-use), bot ID and timestamp. Only the verified numeric Telegram ID selects the workspace. A session lasts one hour. Reopen from Telegram to refresh it. The separate web account and its Supabase project are unchanged.
+In Telegram the Mini App exchanges a signed launch with Supabase `pos-sync` over HTTPS. The function checks [Telegram's Ed25519 signature](https://core.telegram.org/bots/webapps#validating-data-for-third-party-use), bot ID and a five-minute timestamp window. Only the verified Telegram ID selects the workspace. The browser creates a random session secret in memory. Postgres keeps only digests, blocks a second session for the same launch and expires access within one hour. Reopen from the bot for a new session. Settings can revoke all Personal OS sessions. Other devices lock on their next server check. The separate web account is unchanged.
 
 The function reads and replaces a versioned JSON workspace in a private Postgres schema. A write must match the current revision. Reopen on another device to load the latest data. If several devices edit at once, reload the stale device and reapply any unsaved change. Each request is limited to 3 MiB including the signed launch data. Wait for save confirmation before closing. Internet is required. The running focus timer and local theme preference stay on the device.
 
@@ -12,13 +12,16 @@ In a regular browser, records remain local to the current browser profile and or
 
 Settings offers a JSON export. Check that the download completed before clearing data. Some Telegram clients restrict downloads. Keep exported files private.
 
-This build has no public booking links or chat message handler. The app does not require a bot token.
+The calendar supports private meetings with optional reminders 5, 15, 30 or 60 minutes before the start. Guest contacts stay in the workspace. The assistant sends no guest invitations. The bot needs a separate token for Telegram commands and reminders only. Public booking links remain disabled in the Mini App.
 
 ## Set up a separate backend
 
-1. Apply only [the Mini App schema](../supabase/mini/workspaces.sql) as the database owner in a fresh Supabase project. The Next.js migrations target a different database.
+1. In a fresh Supabase project apply [workspaces](../supabase/mini/workspaces.sql), [security](../supabase/mini/security.sql), then [bot tables](../supabase/mini/bot.sql), once each. The Next.js migrations target a different database.
 2. Set the production bot ID and allowed origin in [pos-sync](../supabase/functions/pos-sync/index.mjs). Deploy its contents as a Supabase Edge Function named `pos-sync`. Use the built-in server-side `SUPABASE_DB_URL`. Configure [custom authentication](https://supabase.com/docs/guides/functions/function-configuration) for this function only. The handler validates every data request with Telegram before querying Postgres.
 3. Update the function URL in `mini/client.js` and the matching CSP in `demo/build.mjs`. Never bundle server credentials. Check that a POST from the configured origin without signed launch data returns HTTP 401.
+4. Configure the bot ID, handle and URLs in [pos-bot](../supabase/functions/pos-bot/index.mjs) and the project URL in [cron.sql](../supabase/mini/cron.sql). Deploy pos-bot with custom authentication. It verifies Telegram's webhook secret or a single-use scheduler ticket before processing requests. Apply the cron file after the function is deployed.
+5. Once the static app and avatar are live, put the bot token only in Supabase Edge Function Secrets as `PERSONAL_OS_BOT_TOKEN`. The next minute tick configures the bot. If another webhook is present, deployment stops at `different_hook` and leaves that integration unchanged. Check only status and last_tick in personal_os_mini.bot_state. A missing token reports waiting. The no_avatar status indicates that command setup worked but the profile image needs attention. Never paste the bot token in SQL or logs.
+6. In a private chat, use /start to see shortcuts, /meeting for a new meeting and /meetings for the schedule. /stop mutes future reminders and /alerts resumes them. Delivery requires an active private chat and Telegram connectivity. No automatic invites or disclosure of guest names in notifications.
 
 ## Build and publish
 

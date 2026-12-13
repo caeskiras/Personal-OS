@@ -268,7 +268,9 @@ export default function OSLayout({ children, activeRoute, showLocalNotice = fals
             <Menu className="w-5 h-5" />
           </button>
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-6 h-6 rounded-md bg-accent flex items-center justify-center text-xs font-bold text-white shrink-0">P</div>
+            {process.env.NEXT_PUBLIC_LOCAL_WORKSPACE === 'true'
+              ? <img src="./avatar.jpg" alt="" className="w-7 h-7 rounded-full shrink-0" />
+              : <div className="w-6 h-6 rounded-md bg-accent flex items-center justify-center text-xs font-bold text-white shrink-0">P</div>}
             <span className="font-semibold text-sm text-text">Personal OS</span>
           </div>
         </header>

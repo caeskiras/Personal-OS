@@ -91,6 +91,11 @@ html {
   overflow-x: clip;
 }
 
+html[data-pos-locked] body > :not(#root),
+html[data-pos-locked] #root > :not([data-privacy-cover]) {
+  display: none !important;
+}
+
 /* Preserve the browser layout outside Telegram. The Mini App can be shorter
    than the device viewport while expanding or when the keyboard opens. */
 html[data-telegram] {

@@ -481,8 +481,9 @@ function NavHeader({ view, setView, current, navigate, goToday, layers, setLayer
 
 // ─── MeetingsTab ──────────────────────────────────────────────────────────────
 
-function MeetingsTab({ userId, meetings, setMeetings, showToast }) {
-  const [showForm,  setShowForm]  = useState(false)
+function MeetingsTab({ userId, meetings, setMeetings, showToast, createNow, notifications }) {
+  const [showForm,  setShowForm]  = useState(!!createNow)
+  const [lead, setLead] = useState(0)
   const [saving,    setSaving]    = useState(false)
   const [formErr,   setFormErr]   = useState(null)
 
@@ -490,8 +491,9 @@ function MeetingsTab({ userId, meetings, setMeetings, showToast }) {
   const [mName,  setMName]  = useState('')
   const [mPhone, setMPhone] = useState('')
   const [mTG,    setMTG]    = useState('')
-  const [mDate,  setMDate]  = useState(getTodayStr())
-  const [mTime,  setMTime]  = useState('10:00')
+  const [soon] = useState(() => new Date(Math.ceil((Date.now() + 1800000) / 1800000) * 1800000))
+  const [mDate,  setMDate]  = useState(() => [soon.getFullYear(), String(soon.getMonth()+1).padStart(2,'0'), String(soon.getDate()).padStart(2,'0')].join('-'))
+  const [mTime,  setMTime]  = useState(() => soon.toTimeString().slice(0,5))
   const [mDur,   setMDur]   = useState(30)
 
   const now = new Date()
@@ -515,6 +517,11 @@ function MeetingsTab({ userId, meetings, setMeetings, showToast }) {
       const [h, m] = mTime.split(':').map(Number)
       const startAt = new Date(`${mDate}T${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:00`)
       const endAt   = new Date(startAt.getTime() + mDur * 60000)
+      if (!Number.isFinite(+startAt) || startAt <= new Date()) { setFormErr('Выберите будущее время'); return }
+      if (lead && +startAt - lead * 60000 <= Date.now()) { setFormErr('Выберите более позднее время или напоминание ближе к встрече'); return }
+      if (meetings.some(item => item.status !== 'cancelled' && new Date(item.start_at) < endAt && new Date(item.end_at) > startAt)) {
+        setFormErr('На это время уже есть встреча'); return
+      }
       const created = await meetingsRepo.create(userId, {
         guest_name:    mName.trim(),
         guest_phone:   mPhone.trim() || null,
@@ -522,9 +529,11 @@ function MeetingsTab({ userId, meetings, setMeetings, showToast }) {
         start_at:      startAt.toISOString(),
         end_at:        endAt.toISOString(),
         status:        'confirmed',
+        ...(notifications && lead ? { notify_minutes: lead } : {}),
       })
       setMeetings(prev => [created, ...prev])
-      setShowForm(false); setMName(''); setMPhone(''); setMTG('')
+      setShowForm(false); setMName(''); setMPhone(''); setMTG(''); setLead(0)
+      showToast(lead ? 'Встреча и напоминание сохранены' : 'Встреча сохранена')
     } catch(err) {
       setFormErr(err?.message?.includes('overlap') ? 'На это время уже есть встреча' : (err?.message ?? 'Ошибка сохранения'))
     } finally { setSaving(false) }
@@ -568,10 +577,10 @@ function MeetingsTab({ userId, meetings, setMeetings, showToast }) {
             <input value={mTG} onChange={e => setMTG(e.target.value)} placeholder="@username"
               className="w-full bg-bg border border-border-2 rounded-lg px-3 py-2 text-sm text-text outline-none focus:border-accent transition-colors" />
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             <div>
               <label className="block text-xs text-subtle mb-1">Дата</label>
-              <input type="date" value={mDate} onChange={e => setMDate(e.target.value)}
+              <input type="date" required min={getTodayStr()} value={mDate} onChange={e => setMDate(e.target.value)}
                 className="w-full bg-bg border border-border-2 rounded-lg px-3 py-2 text-sm text-text outline-none focus:border-accent transition-colors" />
             </div>
             <div>
@@ -594,6 +603,17 @@ function MeetingsTab({ userId, meetings, setMeetings, showToast }) {
               />
             </div>
           </div>
+          <p className="text-xs text-subtle">Время на устройстве · {Intl.DateTimeFormat().resolvedOptions().timeZone}</p>
+          {notifications && <fieldset className="space-y-2 bg-bg rounded-lg p-3">
+            <legend className="text-sm font-semibold">Напоминание в Telegram</legend>
+            <div className="flex flex-wrap gap-2">{[0,5,15,30,60].map(minutes =>
+              <button type="button" key={minutes} aria-pressed={lead === minutes} onClick={() => setLead(minutes)}
+                className={'text-xs rounded-lg py-2 px-2.5 ' + (lead === minutes ? 'bg-accent text-white' : 'bg-surface text-text')}>
+                {minutes ? minutes + ' мин' : 'Нет'}
+              </button>)}</div>
+            <p className="text-xs text-subtle">Только вам, без имени и контактов гостя. Приглашение гостю не отправляется.</p>
+          </fieldset>}
+          {notifications === false && <p className="text-xs text-subtle">Напоминания Telegram пока недоступны. Встречу можно сохранить без них.</p>}
           {formErr && <p className="text-xs text-danger">{formErr}</p>}
           <div className="flex gap-2">
             <button type="submit" disabled={saving}
@@ -647,6 +667,7 @@ function MeetingCard({ meeting: m, onCancel, fmtTime, past }) {
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-text truncate">{m.guest_name}</p>
         <p className="text-xs text-subtle">{fmtTime(m)}</p>
+        {!past && !!m.notify_minutes && <p className="text-xs text-accent">Напоминание за {m.notify_minutes} мин</p>}
         {m.guest_telegram && <p className="text-[10px] text-subtle">{m.guest_telegram}</p>}
       </div>
       {!past && (
@@ -956,7 +977,7 @@ function BookingLinkTab({ userId, showToast }) {
 
 // ─── Main component ────────────────────────────────────────────────────────────
 
-export default function CalendarModule() {
+export default function CalendarModule({ launchView, notifications } = {}) {
   const { userId } = useOS()
   const router     = useRouter()
 
@@ -973,7 +994,7 @@ export default function CalendarModule() {
   const [toast,         setToast]         = useState(null)
 
   // ── ui state ──
-  const [tab,     setTab]     = useState('calendar') // 'calendar' | 'meetings' | 'booking'
+  const [tab,     setTab]     = useState(['meeting','meetings'].includes(launchView) ? 'meetings' : 'calendar')
   const [view,    setView]    = useState('month')
   const [current, setCurrent] = useState(() => new Date())
   const [layers,  setLayers]  = useState({ tasks: true, habits: true, workouts: true, nutrition: true, sleep: true, finance: true, meetings: true })
@@ -1177,6 +1198,8 @@ export default function CalendarModule() {
       {/* Tab: Meetings */}
       {tab === 'meetings' && (
         <MeetingsTab
+          createNow={launchView === 'meeting'}
+          notifications={notifications}
           userId={userId}
           meetings={meetings}
           setMeetings={setMeetings}
