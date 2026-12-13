@@ -5,6 +5,7 @@
   "private": true,
   "scripts": {
     "demo": "node demo/build.mjs",
+    "mini": "node demo/build.mjs --mini",
     "test": "node --test tests/*.test.mjs",
     "dev": "next dev",
     "build": "next build",

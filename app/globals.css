@@ -91,6 +91,29 @@ html {
   overflow-x: clip;
 }
 
+/* Preserve the browser layout outside Telegram. The Mini App can be shorter
+   than the device viewport while expanding or when the keyboard opens. */
+html[data-telegram] {
+  --mini-pad-top: max(env(safe-area-inset-top, 0px), var(--mini-top, 0px));
+  --mini-pad-bottom: max(env(safe-area-inset-bottom, 0px), var(--mini-bottom, 0px));
+  --mini-height: min(100dvh, var(--tg-viewport-stable-height, 100dvh));
+}
+
+html[data-telegram] .os-shell {
+  height: var(--mini-height);
+  padding: var(--mini-pad-top) var(--mini-right) var(--mini-pad-bottom) var(--mini-left);
+}
+
+html[data-telegram] .fixed:is(.inset-0, .inset-y-0) {
+  top: var(--mini-pad-top);
+  bottom: var(--mini-pad-bottom);
+}
+
+html[data-telegram] .fixed.inset-0.bg-bg {
+  overflow-y: auto;
+  align-items: safe center;
+}
+
 /* Dev overflow detector: add data-overflow-debug to <html> to highlight wide elements */
 [data-overflow-debug] * {
   outline: 1px solid hsla(0, 100%, 60%, 0.2);

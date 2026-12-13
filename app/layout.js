@@ -2,6 +2,7 @@ import './globals.css'
 import { AuthProvider } from '../lib/auth'
 import { OSProvider } from '../lib/store'
 import ThemeProvider from './components/ThemeProvider'
+import TelegramProvider from './components/TelegramProvider'
 
 export const metadata = {
   title: 'PERSONAL OS',
@@ -32,7 +33,7 @@ export default function RootLayout({ children }) {
         <AuthProvider>
           <OSProvider>
             <ThemeProvider>
-              {children}
+              <TelegramProvider>{children}</TelegramProvider>
             </ThemeProvider>
           </OSProvider>
         </AuthProvider>

@@ -1115,7 +1115,7 @@ export default function CalendarModule() {
         {[
           { key: 'calendar', label: 'Календарь' },
           { key: 'meetings', label: 'Встречи' },
-          { key: 'booking',  label: 'Ссылка записи' },
+          ...(process.env.NEXT_PUBLIC_LOCAL_WORKSPACE === 'true' ? [] : [{ key: 'booking', label: 'Ссылка записи' }]),
         ].map(t => (
           <button
             key={t.key}

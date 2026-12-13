@@ -211,7 +211,7 @@ export default function ProfilePanel({ onClose }) {
           ) : (
             <>
               {/* ── Аккаунт ────────────────────────────────────────────── */}
-              <section>
+              {process.env.NEXT_PUBLIC_LOCAL_WORKSPACE !== 'true' && <section>
                 <p className="text-[10px] uppercase tracking-widest text-text-8 mb-3">Аккаунт</p>
                 <div className="bg-surface border border-surface-2 rounded-xl px-3 py-2.5 mb-2">
                   <p className="text-[10px] text-text-7 mb-0.5">Email</p>
@@ -223,7 +223,7 @@ export default function ProfilePanel({ onClose }) {
                 >
                   <LogOut className="w-3.5 h-3.5" /> Выйти
                 </button>
-              </section>
+              </section>}
 
               {/* ── Тема ─────────────────────────────────────────── */}
               <section>

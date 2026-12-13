@@ -1,29 +1,37 @@
 import { build } from 'esbuild'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { realpathSync } from 'node:fs'
 import postcss from 'postcss'
 import tailwind from 'tailwindcss'
 import config from '../tailwind.config.js'
 
-// Only this entry point substitutes fixtures. Next.js never imports demo code.
+const mini = process.argv.includes('--mini')
+// Both static builds are separate from Next.js. The demo uses fixtures,
+// while the Mini App runs the module editors against local IndexedDB.
 const { outputFiles, metafile } = await build({
   metafile: true,
-  entryPoints: ['demo/preview.jsx'],
+  entryPoints: [mini ? 'mini/app.jsx' : 'demo/preview.jsx'],
   loader: { '.js': 'jsx' },
   write: false, bundle: true, minify: true, jsx: 'automatic',
-  define: { 'process.env.NODE_ENV': '"production"' },
+  define: { 'process.env.NODE_ENV': '"production"', 'process.env': '{}',
+    'process.env.NEXT_PUBLIC_LOCAL_WORKSPACE': JSON.stringify(String(mini)) },
   plugins: [{
     name: 'local-fixtures',
     setup(builder) {
+      if (mini) {
+        builder.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: realpathSync('mini/navigation.jsx') }))
+        builder.onResolve({ filter: /\/supabase$/ }, () => ({ path: realpathSync('mini/client.js') }))
+        return
+      }
       builder.onResolve({ filter: /^(next\/navigation|\.\.\/\.\.\/lib\/(store|supabase|db\/.+))$/ },
-        () => ({ path: resolve('demo/fixtures.js') }))
+        () => ({ path: realpathSync('demo/fixtures.js') }))
     },
   }],
 })
 
 const source = await readFile('app/globals.css', 'utf8')
 const { css } = await postcss([tailwind({
-  ...config, content: [...config.content, './demo/preview.jsx'],
+  ...config, content: [...config.content, mini ? './mini/app.jsx' : './demo/preview.jsx'],
 })]).process(source.replace(/^@import .*$/m, ''), { from: undefined })
 
 // Keep attribution inside the single-file download even when used offline.
@@ -44,9 +52,29 @@ for (const dir of [...packages].sort()) {
   }
   const filename = (await readdir(dir)).find(name => /^licen[cs]e(\.\w+)?$/i.test(name))
   if (!filename) throw new Error('Review missing license in ' + dir)
-  notices.push(dir.split('node_modules/').pop() + '\n' + await readFile(resolve(dir, filename), 'utf8'))
+  notices.push(dir.split('node_modules/').pop() + '\n' + await readFile(dir + '/' + filename, 'utf8'))
 }
 
+if (mini) {
+  const dir = 'dist/app'
+  await mkdir(dir, { recursive: true })
+  await writeFile(dir + '/licenses.txt', notices.join('\n\n'))
+  await writeFile(dir + '/app.js', outputFiles[0].contents)
+  await writeFile(dir + '/app.css', css)
+  await writeFile(dir + '/index.html', `<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://telegram.org/js/; style-src 'self' 'unsafe-inline'; img-src data: blob:; media-src blob: data:; base-uri 'none'; form-action 'none'">
+<title>Personal OS</title>
+<link rel="stylesheet" href="./app.css">
+<script defer src="./app.js"></script>
+</head>
+<body><div id="root"></div></body></html>`)
+  console.log('Serve dist/app over HTTPS.')
+} else {
 const html = `<!doctype html>
 <html lang="ru" data-theme="dark">
 <meta charset="utf-8">
@@ -64,3 +92,4 @@ const html = `<!doctype html>
 await mkdir('dist', { recursive: true })
 await writeFile('dist/personal-os.html', html)
 console.log('Open dist/personal-os.html in your browser.')
+}

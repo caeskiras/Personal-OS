@@ -8,6 +8,7 @@ import { useOS } from '../../lib/store'
 import { getModuleById } from '../../lib/modules'
 import { MODULE_ICONS } from '../../lib/moduleIcons'
 import ProfilePanel from './ProfilePanel'
+import { useTelegram } from './TelegramProvider'
 
 // Nav items styled like module icons: each has its own accent color
 const NAV_ITEMS = [
@@ -25,6 +26,18 @@ export default function OSLayout({ children, activeRoute }) {
   const [profileOpen, setProfileOpen] = useState(false)
   const [drawerOpen,  setDrawerOpen]  = useState(false)
   const currentPath = activeRoute || pathname
+  const telegram = useTelegram()
+
+  useEffect(() => {
+    if (!telegram || (!profileOpen && !drawerOpen)) return
+    const closeLayer = event => {
+      event.preventDefault()
+      if (profileOpen) setProfileOpen(false)
+      else setDrawerOpen(false)
+    }
+    window.addEventListener('personal-os:back', closeLayer)
+    return () => window.removeEventListener('personal-os:back', closeLayer)
+  }, [telegram, profileOpen, drawerOpen])
 
   // Close drawer on route change
   useEffect(() => { setDrawerOpen(false) }, [pathname])
@@ -217,7 +230,7 @@ export default function OSLayout({ children, activeRoute }) {
   )
 
   return (
-    <div className="flex h-[100dvh] bg-bg text-text overflow-hidden" style={{ WebkitOverflowScrolling: 'touch' }}>
+    <div className="os-shell flex h-[100dvh] bg-bg text-text overflow-hidden" style={{ WebkitOverflowScrolling: 'touch' }}>
 
       {/* ── Desktop sidebar: always visible on md+ ─────────────── */}
       <aside className="hidden md:flex w-56 flex-col border-r border-border bg-surface/50 shrink-0">
@@ -260,9 +273,33 @@ export default function OSLayout({ children, activeRoute }) {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <main key={currentPath} className="flex-1 overflow-y-auto" style={{ paddingBottom: telegram ? 0 : 'env(safe-area-inset-bottom)' }}>
+          {process.env.NEXT_PUBLIC_LOCAL_WORKSPACE === 'true' && currentPath === '/home' && (
+            <button type="button" onClick={() => navigate('/settings')} className="w-full text-center text-xs py-2 bg-surface text-text-3">
+              Записи хранятся только на этом устройстве · Подробнее
+            </button>
+          )}
           {children}
         </main>
+        {telegram && (
+          <nav aria-label="Быстрый переход" className="grid grid-cols-4 md:hidden shrink-0 border-t border-border bg-panel">
+            {NAV_ITEMS.map(({ path, Icon, label }) => {
+              const active = path === currentPath || currentPath.startsWith(path + '/')
+              return (
+                <button key={path} aria-current={active ? 'page' : undefined}
+                  className={`flex flex-col items-center justify-center gap-1 min-h-14 py-2 text-[11px] font-medium ${active ? 'text-accent' : 'text-text-4'}`}
+                  onClick={() => {
+                    if (path === currentPath) return
+                    if (telegram.isVersionAtLeast('6.1')) telegram.HapticFeedback?.selectionChanged()
+                    navigate(path)
+                  }}>
+                  <Icon size={19} aria-hidden="true" />
+                  {label}
+                </button>
+              )
+            })}
+          </nav>
+        )}
       </div>
 
       {profileOpen && <ProfilePanel onClose={() => setProfileOpen(false)} />}
