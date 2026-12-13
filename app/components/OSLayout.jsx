@@ -18,7 +18,7 @@ const NAV_ITEMS = [
   { path: '/settings',  Icon: Settings,    color: '#f59e0b', label: 'Настройки' },
 ]
 
-export default function OSLayout({ children, activeRoute, storageLabel }) {
+export default function OSLayout({ children, activeRoute, showLocalNotice = false }) {
   const router   = useRouter()
   const pathname = usePathname()
   const { session, loading } = useAuth()
@@ -274,9 +274,9 @@ export default function OSLayout({ children, activeRoute, storageLabel }) {
         </header>
 
         <main key={currentPath} className="flex-1 overflow-y-auto" style={{ paddingBottom: telegram ? 0 : 'env(safe-area-inset-bottom)' }}>
-          {process.env.NEXT_PUBLIC_LOCAL_WORKSPACE === 'true' && currentPath === '/home' && (
+          {showLocalNotice && currentPath === '/home' && (
             <button type="button" onClick={() => navigate('/settings')} className="w-full text-center text-xs py-2 bg-surface text-text-3">
-              {storageLabel || 'Записи хранятся только на этом устройстве · Подробнее'}
+              Записи хранятся только на этом устройстве · Подробнее
             </button>
           )}
           {children}

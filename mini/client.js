@@ -40,7 +40,7 @@ export async function connect(notify) {
       (Object.keys(data).some(k => !['user_modules','user_profiles'].includes(k) && data[k]?.some?.(r => r.id)) ||
         data.user_profiles[0]?.username !== 'На устройстве' || data.user_modules.some(m => !m.is_active)))
   } catch { /* IndexedDB is optional in cloud mode. */ }
-  return { account: snapshot.account, canImport, first: snapshot.revision === 0 }
+  return { canImport, first: snapshot.revision === 0 }
 }
 
 export const checkCloud = () => store?.check()

@@ -13,7 +13,7 @@ import ModuleView from '../app/components/ModuleView'
 import AnalyticsScreen from '../app/components/AnalyticsScreen'
 import ThemeSwitcher from '../app/components/ThemeSwitcher'
 
-function LocalSettings({ account }) {
+function LocalSettings() {
   const [notice, setNotice] = useState('')
   async function saveCopy() {
     try {
@@ -32,7 +32,7 @@ function LocalSettings({ account }) {
     <ThemeSwitcher />
     <div className="bg-card rounded-xl border border-border p-4 space-y-3">
       {cloud ? <>
-        <h2 className="font-semibold">Telegram · {account}</h2>
+        <h2 className="font-semibold">Облачное хранилище</h2>
         <p className="text-sm text-text-3">Записи хранятся в Supabase и доступны через этот аккаунт Telegram. Для сохранения нужен интернет. Дождитесь подтверждения перед закрытием. Чтобы получить изменения с другого устройства, откройте приложение заново.</p>
       </> : <>
         <h2 className="font-semibold">Личное пространство на устройстве</h2>
@@ -46,13 +46,13 @@ function LocalSettings({ account }) {
   </section>
 }
 
-function Workspace({ path, account }) {
+function Workspace({ path }) {
   const { isLoading } = useOS()
   if (isLoading) return <div className="p-6">Открываем Personal OS…</div>
   const pages = { '/home': HomeScreen, '/analytics': AnalyticsScreen, '/settings': LocalSettings, '/modules': ModuleStore }
   const Screen = pages[path]
-  return <OSLayout activeRoute={path} storageLabel={cloud ? 'Синхронизация включена · Telegram ID ' + account : null}>
-    {Screen ? <Screen key={path} account={account} /> : <ModuleView key={path} moduleId={path.split('/').pop()} />}
+  return <OSLayout activeRoute={path} showLocalNotice={!cloud}>
+    {Screen ? <Screen key={path} /> : <ModuleView key={path} moduleId={path.split('/').pop()} />}
   </OSLayout>
 }
 
@@ -109,11 +109,11 @@ function App() {
       {!ready ? (!status && <p className="p-6">Открываем хранилище…</p>) : ready.canImport ?
         <section className="m-5 p-5 space-y-4 rounded-xl border border-border bg-card">
           <h1 className="text-xl font-bold">Перенести записи в облако?</h1>
-          <p>На устройстве есть локальные записи. Перенос скопирует их в Supabase для Telegram ID {ready.account}. Выбирайте перенос, только если все записи ваши. Исходная копия останется на устройстве.</p>
+          <p>Записи с этого устройства скопируются в облако текущего аккаунта Telegram. Перед переносом проверьте, что выбрали нужный аккаунт и все записи ваши. Исходная копия останется на устройстве.</p>
           <button disabled={busy} className="w-full rounded-xl bg-accent text-white p-3" onClick={copyRecords}>Перенести мои записи</button>
           <button disabled={busy} className="w-full p-2" onClick={() => setReady({ ...ready, canImport: false })}>Продолжить без переноса</button>
         </section> :
-        <AuthProvider><OSProvider><ThemeProvider><Workspace path={path} account={ready.account} /></ThemeProvider></OSProvider></AuthProvider>}
+        <AuthProvider><OSProvider><ThemeProvider><Workspace path={path} /></ThemeProvider></OSProvider></AuthProvider>}
     </TelegramProvider>
   </Route.Provider>
 }
