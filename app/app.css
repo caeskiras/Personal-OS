@@ -515,6 +515,10 @@ video {
 .inset-0 {
   inset: 0px;
 }
+.inset-x-3 {
+  left: 0.75rem;
+  right: 0.75rem;
+}
 .inset-y-0 {
   top: 0px;
   bottom: 0px;
@@ -558,6 +562,9 @@ video {
 .top-1\/2 {
   top: 50%;
 }
+.top-16 {
+  top: 4rem;
+}
 .top-3 {
   top: 0.75rem;
 }
@@ -582,8 +589,17 @@ video {
 .z-\[60\] {
   z-index: 60;
 }
+.z-\[9999\] {
+  z-index: 9999;
+}
 .row-span-2 {
   grid-row: span 2 / span 2;
+}
+.m-5 {
+  margin: 1.25rem;
+}
+.m-6 {
+  margin: 1.5rem;
 }
 .mx-1 {
   margin-left: 0.25rem;
@@ -1242,6 +1258,11 @@ video {
   --tw-space-y-reverse: 0;
   margin-top: calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));
   margin-bottom: calc(0.75rem * var(--tw-space-y-reverse));
+}
+.space-y-4 > :not([hidden]) ~ :not([hidden]) {
+  --tw-space-y-reverse: 0;
+  margin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));
+  margin-bottom: calc(1rem * var(--tw-space-y-reverse));
 }
 .space-y-5 > :not([hidden]) ~ :not([hidden]) {
   --tw-space-y-reverse: 0;
