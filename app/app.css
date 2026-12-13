@@ -1168,6 +1168,9 @@ video {
 .flex-wrap {
   flex-wrap: wrap;
 }
+.place-items-center {
+  place-items: center;
+}
 .items-start {
   align-items: flex-start;
 }
@@ -3037,6 +3040,19 @@ select { color-scheme: var(--select-scheme, dark); }
 }
 .group:hover .group-hover\:opacity-60 {
   opacity: 0.6;
+}
+@media (prefers-reduced-motion: no-preference) {
+
+  @keyframes pulse {
+
+    50% {
+      opacity: .5;
+    }
+  }
+
+  .motion-safe\:animate-pulse {
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
 }
 @media (min-width: 640px) {
 
