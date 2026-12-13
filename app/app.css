@@ -592,6 +592,9 @@ video {
 .z-\[9999\] {
   z-index: 9999;
 }
+.col-span-2 {
+  grid-column: span 2 / span 2;
+}
 .row-span-2 {
   grid-row: span 2 / span 2;
 }
@@ -2369,6 +2372,10 @@ video {
 .ring-offset-bg {
   --tw-ring-offset-color: rgb(var(--bg-rgb)      / 1);
 }
+.blur {
+  --tw-blur: blur(8px);
+  filter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow);
+}
 .filter {
   filter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow);
 }
@@ -2543,6 +2550,54 @@ html[data-telegram] .fixed.inset-0.bg-bg {
   align-items: safe center;
 }
 
+/* Keyboard geometry can differ from both 100dvh and Telegram's stable height. */
+html[data-mobile-viewport] .os-shell {
+  position: fixed;
+  inset: var(--pos-top) 0 auto;
+  height: var(--pos-height);
+}
+html[data-mobile-viewport] .os-shell .fixed:is(.inset-0, .inset-y-0) {
+  top: calc(var(--pos-top) + var(--mini-pad-top, 0px));
+  bottom: auto;
+  height: calc(var(--pos-height) - var(--mini-pad-top, 0px) - var(--mini-pad-bottom, 0px));
+}
+html[data-mobile-viewport] .fixed.bottom-0 {
+  bottom: calc(100% - var(--pos-top) - var(--pos-height) + var(--mini-pad-bottom, 0px));
+  max-height: calc(var(--pos-height) - var(--mini-pad-top, 0px) - var(--mini-pad-bottom, 0px) - 8px);
+}
+html[data-keyboard] .os-shell main + nav { display: none; }
+html[data-mobile-viewport] .fixed[data-sync-notice] {
+  top: calc(var(--pos-top) + var(--mini-pad-top, 0px) + 6px);
+}
+@media (max-width: 767px) {
+  html[data-mobile-viewport] .fixed[data-sync-notice="passive"] {
+    left: auto;
+    top: calc(var(--pos-top) + var(--mini-pad-top, 0px) + 14px);
+    padding: 5px 8px;
+    font-size: 11px;
+    line-height: 16px;
+    box-shadow: none;
+  }
+  .os-shell form :is(input, [role="combobox"], button[type="submit"]) {
+    min-height: 42px;
+  }
+}
+html[data-mobile-viewport] .os-shell :is(main, .overflow-y-auto) {
+  scroll-padding-block: 16px;
+  overscroll-behavior-y: contain;
+}
+html[data-mobile-viewport] .os-shell :is(input, textarea, [contenteditable="true"]) {
+  min-width: 0;
+  scroll-margin-block: 12px;
+  font-size: max(16px, 1rem);
+}
+@media (min-width: 768px) {
+  html[data-mobile-viewport] .os-shell .fixed.md\:relative {
+    top: auto;
+    height: 100%;
+  }
+}
+
 /* Dev overflow detector: add data-overflow-debug to <html> to highlight wide elements */
 [data-overflow-debug] * {
   outline: 1px solid hsla(0, 100%, 60%, 0.2);
@@ -2550,6 +2605,7 @@ html[data-telegram] .fixed.inset-0.bg-bg {
 
 /* ── iOS auto-zoom prevention: font-size must be >= 16px on mobile inputs ── */
 @media screen and (max-width: 767px) {
+  input:not([type]),
   input[type="text"],
   input[type="email"],
   input[type="password"],
@@ -2558,6 +2614,8 @@ html[data-telegram] .fixed.inset-0.bg-bg {
   input[type="tel"],
   input[type="url"],
   input[type="date"],
+  input[type="time"],
+  [contenteditable="true"],
   textarea,
   select {
     font-size: 16px !important;
@@ -3054,7 +3112,23 @@ select { color-scheme: var(--select-scheme, dark); }
     animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   }
 }
+@media (min-width: 360px) {
+
+  .min-\[360px\]\:p-4 {
+    padding: 1rem;
+  }
+}
+@media (min-width: 380px) {
+
+  .min-\[380px\]\:block {
+    display: block;
+  }
+}
 @media (min-width: 640px) {
+
+  .sm\:col-span-1 {
+    grid-column: span 1 / span 1;
+  }
 
   .sm\:col-span-2 {
     grid-column: span 2 / span 2;
@@ -3088,6 +3162,10 @@ select { color-scheme: var(--select-scheme, dark); }
     align-items: center;
   }
 
+  .sm\:gap-2 {
+    gap: 0.5rem;
+  }
+
   .sm\:gap-6 {
     gap: 1.5rem;
   }
@@ -3098,6 +3176,11 @@ select { color-scheme: var(--select-scheme, dark); }
 
   .sm\:p-8 {
     padding: 2rem;
+  }
+
+  .sm\:px-4 {
+    padding-left: 1rem;
+    padding-right: 1rem;
   }
 
   .sm\:px-8 {
@@ -3122,6 +3205,11 @@ select { color-scheme: var(--select-scheme, dark); }
   .sm\:text-2xl {
     font-size: 1.5rem;
     line-height: 2rem;
+  }
+
+  .sm\:text-sm {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
   }
 }
 @media (min-width: 768px) {
