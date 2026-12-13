@@ -1,13 +1,14 @@
 import { build } from 'esbuild'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { realpathSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import postcss from 'postcss'
 import tailwind from 'tailwindcss'
 import config from '../tailwind.config.js'
 
 const mini = process.argv.includes('--mini')
 // Both static builds are separate from Next.js. The demo uses fixtures,
-// while the Mini App runs the module editors against local IndexedDB.
+// while the Mini App uses a signed Telegram session or local IndexedDB.
 const { outputFiles, metafile } = await build({
   metafile: true,
   entryPoints: [mini ? 'mini/app.jsx' : 'demo/preview.jsx'],
@@ -57,6 +58,7 @@ for (const dir of [...packages].sort()) {
 
 if (mini) {
   const dir = 'dist/app'
+  const version = createHash('sha256').update(outputFiles[0].contents).update(css).digest('hex').slice(0,12)
   await mkdir(dir, { recursive: true })
   await writeFile(dir + '/licenses.txt', notices.join('\n\n'))
   await writeFile(dir + '/app.js', outputFiles[0].contents)
@@ -67,10 +69,10 @@ if (mini) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://telegram.org/js/; style-src 'self' 'unsafe-inline'; img-src data: blob:; media-src blob: data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://telegram.org/js/; connect-src https://mufkxhjbcmudjfhgofpu.supabase.co/functions/v1/pos-sync; style-src 'self' 'unsafe-inline'; img-src data: blob:; media-src blob: data:; base-uri 'none'; form-action 'none'">
 <title>Personal OS</title>
-<link rel="stylesheet" href="./app.css">
-<script defer src="./app.js"></script>
+<link rel="stylesheet" href="./app.css?v=${version}">
+<script defer src="./app.js?v=${version}"></script>
 </head>
 <body><div id="root"></div></body></html>`)
   console.log('Serve dist/app over HTTPS.')

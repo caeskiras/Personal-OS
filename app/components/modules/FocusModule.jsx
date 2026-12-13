@@ -285,7 +285,7 @@ export default function FocusModule() {
 
     // Restore timer from localStorage
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')
+      const saved = JSON.parse(localStorage.getItem(userId?.startsWith('tg-') ? STORAGE_KEY + userId : STORAGE_KEY) || 'null')
       if (saved) {
         setPhase(saved.phase || 'focus')
         setCycleCount(saved.cycleCount || 0)
@@ -301,7 +301,7 @@ export default function FocusModule() {
   // ── Persist timer to localStorage ────────────────────────────────────────────
   useEffect(() => {
     if (!userId) return
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    localStorage.setItem(userId?.startsWith('tg-') ? STORAGE_KEY + userId : STORAGE_KEY, JSON.stringify({
       phase, cycleCount, timerStatus, elapsed, startedAt, taskId, projectId,
     }))
   }, [userId, phase, cycleCount, timerStatus, elapsed, startedAt, taskId, projectId])
