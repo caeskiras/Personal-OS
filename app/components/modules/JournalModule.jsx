@@ -627,7 +627,7 @@ export default function JournalModule() {
                 <MODULE_ICONS.journal.Icon size={20} style={{ color: MODULE_ICONS.journal.color }} />
               </div>
               <div>
-                <h1 className="text-2xl font-bold text-text">Дневник</h1>
+                <h1 className="text-xl sm:text-2xl font-bold text-text">Дневник</h1>
                 <p className="text-subtle text-sm mt-0.5">
                   {entries.length} {entries.length === 1 ? 'запись' : entries.length < 5 ? 'записи' : 'записей'}
                 </p>
@@ -638,14 +638,14 @@ export default function JournalModule() {
                 className="p-2 rounded-xl border border-border text-subtle hover:text-text hover:border-muted transition-colors"
               ><Tag className="w-4 h-4" /></button>
               <button onClick={() => setPanel('new')}
-                className="flex items-center gap-2 px-4 py-2 bg-[#6c63ff] hover:bg-[#8b85ff] text-white text-sm font-medium rounded-xl transition-colors"
+                className="flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-2 bg-[#6c63ff] hover:bg-[#8b85ff] text-white text-sm font-medium rounded-xl transition-colors"
               ><Plus className="w-4 h-4" /> Запись</button>
             </div>
           </div>
 
           {/* Search bar */}
           <div className="flex gap-2">
-            <div className="flex-1 flex items-center gap-2 bg-surface border border-border rounded-xl px-3 py-2 focus-within:border-[#6c63ff]/40 transition-colors">
+            <div className="min-w-0 flex-1 flex items-center gap-2 bg-surface border border-border rounded-xl px-3 py-2 focus-within:border-[#6c63ff]/40 transition-colors">
               <Search className="w-4 h-4 text-muted shrink-0" />
               <input
                 value={search}

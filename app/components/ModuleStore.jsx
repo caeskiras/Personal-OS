@@ -54,7 +54,7 @@ function ActiveModuleCard({ modId, isDragging, isOver, dragHappened,
       onDrop={onDrop}
       onDragEnd={onDragEnd}
       className={`
-        relative flex flex-col gap-3 p-4 rounded-xl border transition-all
+        relative flex flex-col gap-3 p-2.5 min-[360px]:p-4 rounded-xl border transition-all
         cursor-grab active:cursor-grabbing select-none h-full
         ${isDragging
           ? 'opacity-30 scale-[0.97] bg-card border-border'
@@ -90,7 +90,7 @@ function ActiveModuleCard({ modId, isDragging, isOver, dragHappened,
             onClick={e => { e.stopPropagation(); if (!dragHappened.current) onOpen() }}
             className="flex-1 flex items-center justify-center gap-1 text-[11px] text-[#6c63ff] hover:text-[#8b85ff] py-1.5 rounded-lg border border-[#6c63ff]/30 hover:border-[#6c63ff]/60 transition-colors"
           >
-            <ExternalLink className="w-3 h-3" /> Открыть
+            <ExternalLink className="hidden min-[380px]:block w-3 h-3" /> Открыть
           </button>
           <button
             onMouseDown={e => e.stopPropagation()}
@@ -206,7 +206,7 @@ export default function ModuleStore() {
 
   if (isLoading) {
     return (
-      <div className="p-8 max-w-6xl mx-auto">
+      <div className="p-4 sm:p-8 max-w-6xl mx-auto">
         <div className="mb-8">
           <div className="h-8 w-40 bg-card rounded-lg animate-pulse mb-2" />
           <div className="h-4 w-56 bg-surface rounded animate-pulse" />
@@ -217,7 +217,7 @@ export default function ModuleStore() {
   }
 
   return (
-    <div className="p-8 max-w-6xl mx-auto animate-fade-in">
+    <div className="p-4 sm:p-8 max-w-6xl mx-auto animate-fade-in">
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-text">Модули</h1>
@@ -230,9 +230,9 @@ export default function ModuleStore() {
         {activeModules.length > 0 && (
           <section>
             <h2 className="text-[10px] uppercase tracking-widest text-text-7 mb-3 flex items-center gap-2">
-              <span>Мои модули</span>
-              <span className="text-text-8">·</span>
-              <span className="text-text-8 normal-case tracking-normal text-[10px]">
+              <span className="shrink-0">Мои модули</span>
+              <span className="hidden sm:inline text-text-8">·</span>
+              <span className="hidden sm:inline text-text-8 normal-case tracking-normal text-[10px]">
                 перетащите, чтобы изменить порядок
               </span>
             </h2>

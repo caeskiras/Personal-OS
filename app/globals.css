@@ -119,6 +119,54 @@ html[data-telegram] .fixed.inset-0.bg-bg {
   align-items: safe center;
 }
 
+/* Keyboard geometry can differ from both 100dvh and Telegram's stable height. */
+html[data-mobile-viewport] .os-shell {
+  position: fixed;
+  inset: var(--pos-top) 0 auto;
+  height: var(--pos-height);
+}
+html[data-mobile-viewport] .os-shell .fixed:is(.inset-0, .inset-y-0) {
+  top: calc(var(--pos-top) + var(--mini-pad-top, 0px));
+  bottom: auto;
+  height: calc(var(--pos-height) - var(--mini-pad-top, 0px) - var(--mini-pad-bottom, 0px));
+}
+html[data-mobile-viewport] .fixed.bottom-0 {
+  bottom: calc(100% - var(--pos-top) - var(--pos-height) + var(--mini-pad-bottom, 0px));
+  max-height: calc(var(--pos-height) - var(--mini-pad-top, 0px) - var(--mini-pad-bottom, 0px) - 8px);
+}
+html[data-keyboard] .os-shell main + nav { display: none; }
+html[data-mobile-viewport] .fixed[data-sync-notice] {
+  top: calc(var(--pos-top) + var(--mini-pad-top, 0px) + 6px);
+}
+@media (max-width: 767px) {
+  html[data-mobile-viewport] .fixed[data-sync-notice="passive"] {
+    left: auto;
+    top: calc(var(--pos-top) + var(--mini-pad-top, 0px) + 14px);
+    padding: 5px 8px;
+    font-size: 11px;
+    line-height: 16px;
+    box-shadow: none;
+  }
+  .os-shell form :is(input, [role="combobox"], button[type="submit"]) {
+    min-height: 42px;
+  }
+}
+html[data-mobile-viewport] .os-shell :is(main, .overflow-y-auto) {
+  scroll-padding-block: 16px;
+  overscroll-behavior-y: contain;
+}
+html[data-mobile-viewport] .os-shell :is(input, textarea, [contenteditable="true"]) {
+  min-width: 0;
+  scroll-margin-block: 12px;
+  font-size: max(16px, 1rem);
+}
+@media (min-width: 768px) {
+  html[data-mobile-viewport] .os-shell .fixed.md\:relative {
+    top: auto;
+    height: 100%;
+  }
+}
+
 /* Dev overflow detector: add data-overflow-debug to <html> to highlight wide elements */
 [data-overflow-debug] * {
   outline: 1px solid hsla(0, 100%, 60%, 0.2);
@@ -126,6 +174,7 @@ html[data-telegram] .fixed.inset-0.bg-bg {
 
 /* ── iOS auto-zoom prevention: font-size must be >= 16px on mobile inputs ── */
 @media screen and (max-width: 767px) {
+  input:not([type]),
   input[type="text"],
   input[type="email"],
   input[type="password"],
@@ -134,6 +183,8 @@ html[data-telegram] .fixed.inset-0.bg-bg {
   input[type="tel"],
   input[type="url"],
   input[type="date"],
+  input[type="time"],
+  [contenteditable="true"],
   textarea,
   select {
     font-size: 16px !important;

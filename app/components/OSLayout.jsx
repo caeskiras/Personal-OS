@@ -9,6 +9,7 @@ import { getModuleById } from '../../lib/modules'
 import { MODULE_ICONS } from '../../lib/moduleIcons'
 import ProfilePanel from './ProfilePanel'
 import { useTelegram } from './TelegramProvider'
+import { bindMobileViewport } from '../../lib/mobile-viewport.mjs'
 
 // Nav items styled like module icons: each has its own accent color
 const NAV_ITEMS = [
@@ -27,6 +28,8 @@ export default function OSLayout({ children, activeRoute, showLocalNotice = fals
   const [drawerOpen,  setDrawerOpen]  = useState(false)
   const currentPath = activeRoute || pathname
   const telegram = useTelegram()
+
+  useEffect(() => bindMobileViewport(telegram), [telegram])
 
   useEffect(() => {
     if (!telegram || (!profileOpen && !drawerOpen)) return

@@ -1009,14 +1009,14 @@ export default function FitnessModule({ module: mod }) {
       {toast && <Toast msg={toast} onClose={() => setToast(null)} />}
 
       {/* ── Header ── */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between flex-wrap gap-3 mb-6">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
             style={{ background: MODULE_ICONS.fitness.color + '20' }}>
             <MODULE_ICONS.fitness.Icon size={20} style={{ color: MODULE_ICONS.fitness.color }} />
           </div>
           <div>
-          <h1 className="text-2xl font-bold text-text">Тренировки</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-text">Тренировки</h1>
           <p className="text-subtle text-sm mt-0.5">
             {stats.count} {statPeriod === 'week' ? 'за неделю' : 'за месяц'}
             {stats.duration > 0 && ` · ${stats.duration} мин`}

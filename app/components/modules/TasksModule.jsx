@@ -234,7 +234,8 @@ function SubtaskList({ subtasks, onToggle, onRemove, onAdd }) {
             value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleAdd()}
-            placeholder="Добавить подзадачу..."
+            aria-label="Добавить подзадачу"
+            placeholder="Подзадача"
             className="flex-1 min-w-0 bg-transparent text-xs text-subtle placeholder:text-muted outline-none"
           />
           <button

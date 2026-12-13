@@ -482,7 +482,7 @@ export default function FocusModule() {
           <div className="flex-1 min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold text-text leading-tight">Фокус</h1>
             <div className="flex items-center gap-1.5">
-              <p className="text-subtle text-sm">Техника Помодоро</p>
+              <p className="text-subtle text-xs sm:text-sm">Техника Помодоро</p>
               <PomodoroHint />
             </div>
           </div>

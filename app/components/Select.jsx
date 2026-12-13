@@ -39,7 +39,19 @@ export default function Select({
   const displayLabel  = selectedOpt?.label ?? placeholder ?? '—'
 
   const captureRect = useCallback(() => {
-    if (triggerRef.current) setRect(triggerRef.current.getBoundingClientRect())
+    const trigger = triggerRef.current
+    if (!trigger) return
+    const viewport = window.visualViewport
+    let top = viewport?.offsetTop || 0
+    let bottom = top + (viewport?.height || window.innerHeight)
+    const shell = trigger.closest('.os-shell')
+    if (shell) {
+      const bounds = shell.getBoundingClientRect()
+      const style = getComputedStyle(shell)
+      top = Math.max(top, bounds.top + parseFloat(style.paddingTop))
+      bottom = Math.min(bottom, bounds.bottom - parseFloat(style.paddingBottom))
+    }
+    setRect({ trigger: trigger.getBoundingClientRect(), top, bottom })
   }, [])
 
   const openDrop = () => {
@@ -64,11 +76,19 @@ export default function Select({
   useEffect(() => {
     if (!open) return
     const fn = () => captureRect()
+    const shell = triggerRef.current?.closest('.os-shell')
+    const observer = shell && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fn) : null
+    observer?.observe(shell)
     window.addEventListener('scroll', fn, true)
     window.addEventListener('resize', fn)
+    window.visualViewport?.addEventListener('resize', fn)
+    window.visualViewport?.addEventListener('scroll', fn)
     return () => {
+      observer?.disconnect()
       window.removeEventListener('scroll', fn, true)
       window.removeEventListener('resize', fn)
+      window.visualViewport?.removeEventListener('resize', fn)
+      window.visualViewport?.removeEventListener('scroll', fn)
     }
   }, [open, captureRect])
 
@@ -102,17 +122,20 @@ export default function Select({
   // Dropdown positioning (portal, fixed) — clamped to viewport width
   let dropStyle = {}
   if (rect) {
-    const goUp  = rect.bottom + 244 > window.innerHeight && rect.top > 244
-    const dropW = Math.max(rect.width, compact ? 120 : 160)
-    const left  = Math.max(8, Math.min(rect.left, window.innerWidth - dropW - 8))
+    const {trigger, top, bottom} = rect
+    const above = trigger.top - top - 12
+    const below = bottom - trigger.bottom - 12
+    const goUp = below < 240 && above > below
+    const dropW = Math.min(window.innerWidth - 16, Math.max(trigger.width, compact ? 120 : 160))
+    const left  = Math.max(8, Math.min(trigger.left, window.innerWidth - dropW - 8))
     dropStyle = {
       position: 'fixed',
       zIndex: 9999,
       left,
       width: dropW,
       ...(goUp
-        ? { bottom: window.innerHeight - rect.top + 4, maxHeight: Math.min(rect.top - 8, 240) }
-        : { top: rect.bottom + 4, maxHeight: Math.min(window.innerHeight - rect.bottom - 8, 240) }),
+        ? { bottom: window.innerHeight - trigger.top + 4, maxHeight: Math.max(0, Math.min(above, 240)) }
+        : { top: trigger.bottom + 4, maxHeight: Math.max(0, Math.min(below, 240)) }),
     }
   }
 

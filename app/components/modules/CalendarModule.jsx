@@ -496,6 +496,13 @@ function MeetingsTab({ userId, meetings, setMeetings, showToast, createNow, noti
   const [mTime,  setMTime]  = useState(() => soon.toTimeString().slice(0,5))
   const [mDur,   setMDur]   = useState(30)
 
+  function nextContact(event) {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    const next = event.currentTarget.id === 'meeting-name' ? 'meeting-phone' : 'meeting-tg'
+    event.currentTarget.form.elements.namedItem(next)?.focus({ preventScroll: true })
+  }
+
   const now = new Date()
   const upcoming = meetings.filter(m => m.status !== 'cancelled' && new Date(m.start_at) >= now)
     .sort((a,b) => new Date(a.start_at) - new Date(b.start_at))
@@ -560,27 +567,31 @@ function MeetingsTab({ userId, meetings, setMeetings, showToast, createNow, noti
       {showForm && (
         <form onSubmit={createMeeting} className="bg-surface border border-border rounded-xl p-4 mb-5 flex flex-col gap-3">
           <h3 className="text-sm font-semibold text-text">Новая встреча</h3>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-subtle mb-1">Имя гостя *</label>
-              <input value={mName} onChange={e => setMName(e.target.value)} placeholder="Имя"
+              <label htmlFor="meeting-name" className="block text-xs text-subtle mb-1">Имя гостя *</label>
+              <input id="meeting-name" enterKeyHint="next" onKeyDown={nextContact} value={mName} onChange={e => setMName(e.target.value)} placeholder="Имя"
                 className="w-full bg-bg border border-border-2 rounded-lg px-3 py-2 text-sm text-text outline-none focus:border-accent transition-colors" />
             </div>
             <div>
-              <label className="block text-xs text-subtle mb-1">Телефон</label>
-              <input value={mPhone} onChange={e => setMPhone(e.target.value)} placeholder="+7 …"
+              <label htmlFor="meeting-phone" className="block text-xs text-subtle mb-1">Телефон</label>
+              <input id="meeting-phone" type="tel" enterKeyHint="next" onKeyDown={nextContact} value={mPhone} onChange={e => setMPhone(e.target.value)} placeholder="+7 …"
                 className="w-full bg-bg border border-border-2 rounded-lg px-3 py-2 text-sm text-text outline-none focus:border-accent transition-colors" />
             </div>
           </div>
           <div>
-            <label className="block text-xs text-subtle mb-1">Telegram</label>
-            <input value={mTG} onChange={e => setMTG(e.target.value)} placeholder="@username"
+            <label htmlFor="meeting-tg" className="block text-xs text-subtle mb-1">Telegram</label>
+            <input id="meeting-tg" autoCapitalize="none" spellCheck={false} enterKeyHint="done"
+              onKeyDown={e => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.blur() }
+              }}
+              value={mTG} onChange={e => setMTG(e.target.value)} placeholder="@username"
               className="w-full bg-bg border border-border-2 rounded-lg px-3 py-2 text-sm text-text outline-none focus:border-accent transition-colors" />
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            <div>
-              <label className="block text-xs text-subtle mb-1">Дата</label>
-              <input type="date" required min={getTodayStr()} value={mDate} onChange={e => setMDate(e.target.value)}
+            <div className="col-span-2 sm:col-span-1 min-w-0">
+              <label htmlFor="meeting-date" className="block text-xs text-subtle mb-1">Дата</label>
+              <input id="meeting-date" type="date" required min={getTodayStr()} value={mDate} onChange={e => setMDate(e.target.value)}
                 className="w-full bg-bg border border-border-2 rounded-lg px-3 py-2 text-sm text-text outline-none focus:border-accent transition-colors" />
             </div>
             <div>
@@ -1116,7 +1127,7 @@ export default function CalendarModule({ launchView, notifications } = {}) {
   if (loading) return <LoadingSkeleton />
 
   return (
-    <div className="p-6 max-w-5xl mx-auto animate-fade-in">
+    <div className="p-4 sm:p-6 max-w-5xl mx-auto animate-fade-in">
       {toast && <Toast msg={toast} onClose={() => setToast(null)} />}
 
       {/* Module header */}

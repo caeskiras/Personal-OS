@@ -93,7 +93,7 @@ function SyncNotice({ status, start, retry }) {
     load: cloud ? 'Не удалось открыть облако. Проверьте подключение.' : 'Разрешите хранение данных в браузере.',
   }
   const passive = ['saving','saved'].includes(status)
-  return <div role="status" className={start ? 'm-6 p-5 bg-card rounded-xl' :
+  return <div role="status" data-sync-notice={passive ? 'passive' : 'error'} className={start ? 'm-6 p-5 bg-card rounded-xl' :
     'fixed z-[9999] inset-x-3 top-16 mx-auto max-w-md text-sm rounded-xl border border-border bg-card shadow-lg p-3 text-center ' + (passive ? 'pointer-events-none' : '')}>
     {info[status] || info.failed}
     {!passive && status !== 401 && <button className="ml-2 text-accent font-semibold" onClick={retry}>Обновить</button>}
