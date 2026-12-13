@@ -63,6 +63,8 @@ if (mini) {
   const { default: sharp } = await import('sharp')
   await sharp('mini/brand.svg').jpeg({ quality: 94 }).toFile(dir + '/avatar.jpg')
   await sharp('mini/welcome.svg').jpeg({ quality: 94, chromaSubsampling: '4:4:4' }).toFile(dir + '/welcome.jpg')
+  const { buildWelcome } = await import('../mini/welcome.mjs')
+  await buildWelcome(dir + '/welcome.gif')
   await writeFile(dir + '/licenses.txt', notices.join('\n\n'))
   await writeFile(dir + '/app.js', outputFiles[0].contents)
   await writeFile(dir + '/app.css', css)

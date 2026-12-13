@@ -31,7 +31,7 @@
   <rect width="1280" height="560" fill="url(#stars)" opacity=".7"/>
   <use href="#flare" x="125" y="106"/><use href="#flare" x="669" y="173"/>
   <use href="#flare" x="1197" y="268"/><use href="#flare" x="521" y="386"/>
-  <g transform="translate(960 225) rotate(-23)">
+  <g id="orbit" transform="translate(960 225) rotate(-23)">
     <ellipse rx="283" ry="50" fill="none" stroke="#afa4ff" stroke-width="8"/>
     <ellipse rx="313" ry="66" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="2"/>
     <circle r="164" fill="url(#planet)"/>

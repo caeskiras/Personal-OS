@@ -63,6 +63,11 @@ export async function sendReply(api, {name,message}) {
   if (name==='start') {
     const {text,...options}=message
     try {
+      return await api('sendAnimation',{...options,animation:app+'welcome.gif',caption:text})
+    } catch (error) {
+      if (error.code!==400) throw error
+    }
+    try {
       return await api('sendPhoto',{...options,photo:app+'welcome.jpg',caption:text})
     } catch (error) {
       if (error.code!==400) throw error

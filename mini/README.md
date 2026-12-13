@@ -26,7 +26,7 @@ The calendar supports private meetings with optional reminders 5, 15, 30 or 60 m
 ## Build and publish
 
 1. Run `npm ci`, `npm test` and `npm run mini` from the repository root.
-2. Serve `dist/app/` over HTTPS on an origin you control. Keep the HTML, CSS, JS, license file, `avatar.jpg` and `welcome.jpg` together. Telegram fetches the welcome illustration for new /start replies. Use a dedicated origin when hosting alongside unrelated apps, since browser storage is shared across paths.
+2. Serve `dist/app/` over HTTPS on an origin you control. Keep the HTML, CSS, JS, license file, `avatar.jpg`, `welcome.gif` and `welcome.jpg` together. Telegram fetches the looping animation for new /start replies. The JPEG serves as a fallback if Telegram rejects the GIF. Use a dedicated origin when hosting alongside unrelated apps, since browser storage is shared across paths.
 3. In BotFather, set **Main App** and **Menu Button** to the same HTTPS directory URL with a trailing slash. Select **Fullsize** and name the menu button **Открыть**.
 4. Open the bot in Telegram. Check that **Модули → Задачи** opens and the Telegram back button returns to the catalog. In a disposable browser profile, add a task and reload to check persistence.
 
