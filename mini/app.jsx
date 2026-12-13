@@ -188,7 +188,9 @@ function App() {
         </>}
       </section>}
       {status && <SyncNotice status={status} start={!ready} retry={retry} />}
-      {!ready ? (!status && <p className="p-6">Открываем хранилище…</p>) : ready.canImport ?
+      {!ready ? (!status && <div role="status" aria-label="Загрузка" className="fixed inset-0 grid place-items-center">
+        <img src="./avatar.jpg" alt="" width="68" height="68" className="rounded-2xl motion-safe:animate-pulse" />
+      </div>) : ready.canImport ?
         <section className="m-5 p-5 space-y-4 rounded-xl border border-border bg-card">
           <h1 className="text-xl font-bold">Перенести записи в облако?</h1>
           <p>Записи с этого устройства скопируются в облако текущего аккаунта Telegram. Перед переносом проверьте, что выбрали нужный аккаунт и все записи ваши. Исходная копия останется на устройстве.</p>

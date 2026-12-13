@@ -24,8 +24,17 @@ const menus = {
   help: ['Как пользоваться ботом', 'modules', 'Все разделы'],
 }
 export const commands = Object.entries(menus).map(([command,[description]])=>({command,description}))
-const button = command => ({ text:menus[command][2], web_app:{url:app+'?view='+menus[command][1]} })
-const shortcuts = [['today','tasks'],['meeting','meetings'],['calendar','focus'],['modules','settings']]
+const labels = {
+  today:'Открыть план на сегодня', tasks:'☑️ Задачи', calendar:'🗓 Календарь',
+  meeting:'＋ Встреча', meetings:'Мои встречи', focus:'⏱ Фокус', habits:'🌱 Привычки',
+  modules:'Все разделы', settings:'Настройки',
+}
+const button = command => ({
+  text:labels[command] || menus[command][2],
+  ...(command==='today' ? {style:'primary'} : {}),
+  web_app:{url:app+'?view='+menus[command][1]},
+})
+const shortcuts = [['today'],['tasks','calendar'],['meeting','meetings'],['habits','focus'],['modules','settings']]
 
 export function reply(update) {
   const msg = update?.message
@@ -35,7 +44,7 @@ export function reply(update) {
   const name = match?.[1].toLowerCase()
   if (!name || !Object.hasOwn(menus,name)) return null
   const messages = {
-    start: '<b>Personal OS</b>\nВаши планы на день, встречи и привычки в одном месте.\n\nВыберите раздел или нажмите «Открыть».',
+    start: '<b>С чего начнём?</b>\nОткройте план на сегодня или добавьте встречу. В календаре можно выбрать, за сколько минут напомнить о ней.',
     help: '<b>С чего начать</b>\n/meeting — создать встречу и выбрать напоминание\n/meetings — посмотреть или отменить встречу\n/alerts — снова разрешить уведомления\n/stop — отключить их\n\nВводите личные данные только в приложении. Бот не просит код входа, пароль или токен.',
     meeting: '<b>Новая встреча</b>\nВыберите дату, время и напоминание. Контакты заполнять необязательно. Гостю ничего не отправится.',
     alerts: '<b>Уведомления разрешены</b>\nВыберите время напоминания при создании встречи. Отключить все напоминания можно командой /stop.',
@@ -43,10 +52,23 @@ export function reply(update) {
     settings: '<b>Настройки</b>\nЗдесь можно скачать копию записей и завершить сеансы Personal OS.',
   }
   const main = ['start','help'].includes(name)
-  const rows = main ? shortcuts : [[name],['today','modules'].filter(k=>k!==name)]
+  const rows = main ? shortcuts : [[name],['today','modules'].filter(k=>k!==name)].filter(row=>row.length)
   return { name, message:{chat_id:msg.chat.id,parse_mode:'HTML',
     text:messages[name] || '<b>'+menus[name][2]+'</b>\nЗаписи откроются в Personal OS.',
     reply_markup:{inline_keyboard:rows.map(row=>row.map(button))} } }
+}
+
+// Keep the menu usable if Telegram cannot retrieve the public illustration.
+export async function sendReply(api, {name,message}) {
+  if (name==='start') {
+    const {text,...options}=message
+    try {
+      return await api('sendPhoto',{...options,photo:app+'welcome.jpg',caption:text})
+    } catch (error) {
+      if (error.code!==400) throw error
+    }
+  }
+  return api('sendMessage',message)
 }
 
 export function reminder(row, now=Date.now()) {
@@ -91,7 +113,7 @@ export function botHandler(sql, token, send) {
       headers:multi ? {} : {'Content-Type':'application/json'},body:multi ? body : JSON.stringify(body),
     })
     const data = await response.json()
-    if (!data.ok) throw Error('telegram')
+    if (!data.ok) throw Object.assign(Error('telegram'),{code:data.error_code})
     return data.result
   })
   const tick = async nonce => {
@@ -159,7 +181,7 @@ export function botHandler(sql, token, send) {
         return true
       })
       if (accepted) {
-        try { await api('sendMessage',action.message) }
+        try { await sendReply(api,action) }
         catch {
           await db(tx=>tx`delete from personal_os_mini.bot_updates where update_id=${input.update_id}`)
           return result(503)

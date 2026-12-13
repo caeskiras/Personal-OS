@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="560" viewBox="0 0 1280 560">
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".6">
+      <stop stop-color="#0b102b"/><stop offset=".54" stop-color="#201e56"/><stop offset="1" stop-color="#6350cd"/>
+    </linearGradient>
+    <radialGradient id="haze">
+      <stop stop-color="#f8beed"/><stop offset=".45" stop-color="#a577ff" stop-opacity=".85"/><stop offset="1" stop-color="#5540e2" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="planet" cx=".28" cy=".14" r=".88">
+      <stop stop-color="#fff5ed"/><stop offset=".25" stop-color="#f1ccff"/>
+      <stop offset=".5" stop-color="#ae98ff"/><stop offset=".76" stop-color="#6650e9"/>
+      <stop offset=".96" stop-color="#302779"/><stop offset="1" stop-color="#392e86"/>
+    </radialGradient>
+    <linearGradient id="ring">
+      <stop stop-color="#a399ff"/><stop offset=".29" stop-color="#fbf8ff"/><stop offset=".68" stop-color="#ffe2e9"/><stop offset="1" stop-color="#9987ff"/>
+    </linearGradient>
+    <linearGradient id="mint" x2=".4" y2="1">
+      <stop stop-color="#ecfffb"/><stop offset=".42" stop-color="#71f6dc"/><stop offset="1" stop-color="#3496b1"/>
+    </linearGradient>
+    <pattern id="stars" width="334" height="249" patternUnits="userSpaceOnUse">
+      <g fill="#e1ddff">
+        <circle cx="23" cy="33" r="1.7"/><circle cx="112" cy="188" r="1.1"/><circle cx="199" cy="51" r="1.2"/>
+        <circle cx="294" cy="204" r="1.5"/><circle cx="239" cy="134" r=".8"/><circle cx="168" cy="103" r="2"/>
+        <circle cx="63" cy="141" r="1"/><circle cx="316" cy="76" r=".9"/><circle cx="31" cy="239" r=".9"/>
+      </g>
+    </pattern>
+    <path id="flare" d="M0 -17 Q1 -1 14 0 Q1 1 0 17 Q-1 1 -14 0 Q-1 -1 0 -17" fill="#fff"/>
+  </defs>
+  <rect width="1280" height="560" fill="url(#sky)"/>
+  <ellipse cx="952" cy="392" rx="760" ry="427" fill="url(#haze)"/>
+  <rect width="1280" height="560" fill="url(#stars)" opacity=".7"/>
+  <use href="#flare" x="125" y="106"/><use href="#flare" x="669" y="173"/>
+  <use href="#flare" x="1197" y="268"/><use href="#flare" x="521" y="386"/>
+  <g transform="translate(960 225) rotate(-23)">
+    <ellipse rx="283" ry="50" fill="none" stroke="#afa4ff" stroke-width="8"/>
+    <ellipse rx="313" ry="66" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="2"/>
+    <circle r="164" fill="url(#planet)"/>
+    <path d="M-283 0a283 50 0 0 0 566 0" fill="none" stroke="url(#ring)" stroke-width="14" stroke-linecap="round"/>
+    <path d="M-313 0a313 66 0 0 0 626 0" fill="none" stroke="#fbebff" stroke-opacity=".62" stroke-width="2"/>
+  </g>
+  <circle cx="1143" cy="337" r="26" fill="url(#mint)"/>
+  <circle cx="745" cy="95" r="9" fill="#bab1ff"/>
+  <g font-family="Inter, Arial, sans-serif">
+    <text x="74" y="270" font-size="102" font-weight="bold" letter-spacing="-5" fill="#fff">Personal OS</text>
+    <text x="80" y="334" font-size="36" letter-spacing=".5" fill="#d2cfff">Задачи, встречи и привычки</text>
+  </g>
+  <path fill="#7055d7" d="M0 520L228 454 356 492 560 438 630 449 742 403 801 431 863 420 994 447 1118 404 1280 381V560H0Z"/>
+  <path fill="#4739a7" d="M0 411L205 443 361 490 465 458 599 475 704 452 836 489 993 438 1087 451 1215 382 1280 369V560H0Z"/>
+  <path fill="#292568" d="M0 442L162 429 254 459 330 455 544 509 710 472 908 513 1060 479 1151 447 1280 413V560H0Z"/>
+  <path fill="#111634" d="M0 446Q197 462 377 515T823 538L1020 514 1130 481 1280 456V560H0Z"/>
+</svg>

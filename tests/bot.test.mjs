@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { commands, reply, reminder, botHandler } from '../supabase/functions/pos-bot/index.mjs'
+import { commands, reply, reminder, botHandler, sendReply } from '../supabase/functions/pos-bot/index.mjs'
 import { reminders } from '../supabase/functions/pos-sync/index.mjs'
 
 const message = {from:{id:123},chat:{id:123,type:'private'}}
@@ -19,6 +19,28 @@ test('private menu routes only to Personal OS and never echoes private text', ()
   assert.equal(reply({...update,message:{...update.message,from:{id:456}}}),null)
   assert.equal(reply({...update,message:{...message,text:'private note'}}),null)
   assert.equal(reply(update).message.reply_markup.inline_keyboard[0][0].web_app.url.split('=')[1],'meeting')
+})
+test('start sends an illustrated menu and falls back to the same keyboard if Telegram rejects the photo',async()=>{
+  const action=reply({...update,message:{...message,text:'/start'}})
+  const calls=[]
+  const api=async(method,body)=>calls.push({method,body})
+  await sendReply(api,action)
+  assert.equal(calls.length,1)
+  const [{method,body}]=calls
+  assert.equal(method,'sendPhoto')
+  assert.equal(body.photo,'https://caeskiras.github.io/Personal-OS/app/welcome.jpg')
+  assert.equal(body.caption,action.message.text)
+  assert.equal(body.text,undefined)
+  assert.equal(body.reply_markup.inline_keyboard[0][0].style,'primary')
+  assert.equal(body.reply_markup.inline_keyboard.flat().length,9)
+  await sendReply(async(m,b)=>{
+    if(m==='sendPhoto') throw Object.assign(Error(),{code:400})
+    return api(m,b)
+  },action)
+  assert.deepEqual(calls[1],{method:'sendMessage',body:action.message})
+  await sendReply(api,reply(update))
+  assert.equal(calls[2].method,'sendMessage')
+  await assert.rejects(sendReply(async()=>{throw Error('timeout')},action),/timeout/)
 })
 test('webhook requires Telegram authentication before processing a command',async()=>{
   const handler=botHandler(null,'dummy')
