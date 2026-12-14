@@ -2264,6 +2264,9 @@ video {
 .accent-\[\#6c63ff\] {
   accent-color: #6c63ff;
 }
+.accent-accent {
+  accent-color: #6c63ff;
+}
 .opacity-0 {
   opacity: 0;
 }
@@ -2354,6 +2357,10 @@ video {
 .ring-\[\#f59e0b\]\/60 {
   --tw-ring-color: rgb(245 158 11 / 0.6);
 }
+.ring-accent {
+  --tw-ring-opacity: 1;
+  --tw-ring-color: rgb(108 99 255 / var(--tw-ring-opacity));
+}
 .ring-accent\/50 {
   --tw-ring-color: rgb(108 99 255 / 0.5);
 }
@@ -2365,6 +2372,9 @@ video {
 }
 .ring-offset-1 {
   --tw-ring-offset-width: 1px;
+}
+.ring-offset-2 {
+  --tw-ring-offset-width: 2px;
 }
 .ring-offset-\[\#1d1d1d\] {
   --tw-ring-offset-color: #1d1d1d;
@@ -3059,6 +3069,9 @@ select { color-scheme: var(--select-scheme, dark); }
 .disabled\:opacity-20:disabled {
   opacity: 0.2;
 }
+.disabled\:opacity-30:disabled {
+  opacity: 0.3;
+}
 .disabled\:opacity-40:disabled {
   opacity: 0.4;
 }
@@ -3289,6 +3302,10 @@ select { color-scheme: var(--select-scheme, dark); }
   .md\:border-surface {
     --tw-border-opacity: 1;
     border-color: rgb(var(--surface-rgb) / var(--tw-border-opacity));
+  }
+
+  .md\:opacity-0 {
+    opacity: 0;
   }
 }
 @media (min-width: 1024px) {
