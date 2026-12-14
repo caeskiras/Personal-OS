@@ -12,6 +12,7 @@ import HomeScreen from '../app/components/HomeScreen'
 import ModuleStore from '../app/components/ModuleStore'
 import ModuleView from '../app/components/ModuleView'
 import AnalyticsScreen from '../app/components/AnalyticsScreen'
+import Tools from './Tools'
 import ThemeSwitcher from '../app/components/ThemeSwitcher'
 
 function LocalSettings() {
@@ -76,7 +77,7 @@ function Workspace({ path, ready, view }) {
   const pages = { '/home': HomeScreen, '/analytics': AnalyticsScreen, '/settings': LocalSettings, '/modules': ModuleStore }
   const Screen = pages[path]
   return <OSLayout activeRoute={path} showLocalNotice={!cloud}>
-    {Screen ? <Screen key={path} /> : <ModuleView key={path} moduleId={path.split('/').pop()} launchView={view} notifications={ready.notifications} />}
+    {Screen ? <Screen key={path} /> : <ModuleView Tools={cloud ? Tools : null} key={path} moduleId={path.split('/').pop()} launchView={view} notifications={ready.notifications} />}
   </OSLayout>
 }
 

@@ -6,7 +6,9 @@ import { isTelegramLaunch } from '../lib/telegram.mjs'
 
 const params = new URLSearchParams(location.hash.slice(1))
 export const launchView = new URLSearchParams(location.search).get('view') || params.get('tgWebAppStartParam')
-export const initialPath = ['meetings','meeting'].includes(launchView) ? '/modules/calendar'
+export const initialPath = launchView?.startsWith('habit_') ? '/modules/habits' : launchView?.startsWith('alarm_') ? '/modules/tasks'
+  : ['shared','reminders'].includes(launchView) || launchView?.startsWith('task_') ? '/modules/tasks'
+  : ['meetings','meeting','link'].includes(launchView) || launchView?.startsWith('book_') ? '/modules/calendar'
   : ALL_MODULES.some(m => m.id === launchView) ? '/modules/' + launchView
   : ['analytics','settings','modules'].includes(launchView) ? '/' + launchView : '/home'
 export const cloud = isTelegramLaunch(location.hash) || params.has('tgWebAppData')
@@ -60,6 +62,13 @@ export async function connect(notify) {
         data.user_profiles[0]?.username !== 'На устройстве' || data.user_modules.some(m => !m.is_active)))
   } catch { /* IndexedDB is optional in cloud mode. */ }
   return { canImport, first: snapshot.revision === 0, notifications: snapshot.notifications === true }
+}
+
+export async function share(op, fields={}) {
+  if (!call || !authenticated) throw Error()
+  const response = await call('share',{op,...fields})
+  if (response.account!==(user.id.slice(3)) || !response.shared) throw Error()
+  return response.shared
 }
 
 export const checkCloud = resuming => store?.check(resuming)

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { commands, reply, reminder, botHandler, sendReply } from '../supabase/functions/pos-bot/index.mjs'
+import { parseSlot, commands, reply, reminder, botHandler, sendReply } from '../supabase/functions/pos-bot/index.mjs'
 import { reminders } from '../supabase/functions/pos-sync/index.mjs'
 
 const message = {from:{id:123},chat:{id:123,type:'private'}}
@@ -32,7 +32,7 @@ test('start sends a GIF, keeping the same menu if Telegram only accepts a photo 
   assert.equal(body.caption,action.message.text)
   assert.equal(body.text,undefined)
   assert.equal(body.reply_markup.inline_keyboard[0][0].style,'primary')
-  assert.equal(body.reply_markup.inline_keyboard.flat().length,9)
+  assert.equal(body.reply_markup.inline_keyboard.flat().length,11)
   await sendReply(async(m,b)=>{
     if(m==='sendAnimation') throw Object.assign(Error(),{code:400})
     return api(m,b)
@@ -67,4 +67,27 @@ test('only opt-in future meetings get alerts and guest data never enters the que
   assert.equal(reminder(row,now).chat_id,123)
   assert.equal(reminder(row,now+900000),null)
   assert.equal(JSON.stringify(reminder(row,now)).includes('private'),false)
+})
+
+test('booking links use valid Moscow dates and require a second confirmation in the app',()=>{
+  assert.equal(parseSlot('/link 30.02.2027 15:00 30'),null)
+  assert.equal(parseSlot('/link 07.11.2027 15:00 45').starts,'2027-11-07T12:00:00.000Z')
+  const key='12345678-4321-4444-8040-123456789012'
+  for (const prefix of ['book_', 'task_']) {
+    const data=reply({...update,message:{...message,text:'/start '+prefix+key}})
+    assert.equal(data.name,'invite')
+    assert.ok(data.message.reply_markup.inline_keyboard[0][0].web_app.url.endsWith('?view='+prefix+key))
+  }
+})
+test('completed tasks and inactive alarms stay private, habits honor weekdays and skip completed days',()=>{
+  const now=Date.parse('2026-12-13T23:00:00Z')
+  const task={id:'abc',title:'private',notify_at:new Date(now+60000).toISOString()}
+  const habit={id:'h',name:'private',schedule:'custom',schedule_days:[1,3],notify_zone:'Europe/Moscow',notify_time:'10:00'}
+  const result=reminders({tasks:[task,{...task,id:'def',status:'done'}],habits:[habit],
+    habit_completions:[{habit_id:'h',date:'2026-12-14'}]},now)
+  assert.deepEqual(result.map(r=>r.id),['task:abc','habit:h'])
+  assert.deepEqual(result[1].rule.skip,['2026-12-14'])
+  assert.deepEqual(result[1].rule.days,[1,3])
+  assert.ok(!JSON.stringify(result).includes('private'))
+  for(const item of result)assert.ok(reminder({meeting_id:item.id,telegram_id:'123'}).reply_markup)
 })

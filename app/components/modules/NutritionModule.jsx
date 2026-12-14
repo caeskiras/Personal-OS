@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import EmptyState from '../EmptyState'
 import {
   Plus, X, AlertCircle, Star, ChevronLeft, ChevronRight,
-  Camera, Trash2, Heart, Clock,
+  Edit2, Camera, Trash2, Heart, Clock,
 } from 'lucide-react'
 import { useOS } from '../../../lib/store'
 import { MODULE_ICONS } from '../../../lib/moduleIcons'
@@ -250,8 +250,9 @@ function LastMealTimer({ todayEntries }) {
 
 const EMPTY_ENTRY = { name: '', calories: '', protein: '', carbs: '', fat: '', mealType: 'breakfast', time: '' }
 
-function EntryForm({ date, favorites, onAdd, onClose, presetFav }) {
+function EntryForm({ date, favorites, onAdd, onClose, presetFav, entry }) {
   const [fields,     setFields]     = useState(() => {
+    if (entry) return {...entry,time:entry.time || ""}
     const base = { ...EMPTY_ENTRY, time: currentTimeStr() }
     return presetFav
       ? { ...base, name: presetFav.name, calories: String(presetFav.calories), protein: String(presetFav.protein), carbs: String(presetFav.carbs), fat: String(presetFav.fat) }
@@ -265,10 +266,14 @@ function EntryForm({ date, favorites, onAdd, onClose, presetFav }) {
 
   const set = (k, v) => setFields(f => ({ ...f, [k]: v }))
 
-  const handleSubmit = (e) => {
+  const [saving,setSaving]=useState(false)
+  const [error,setError]=useState("")
+  const handleSubmit = async (e) => {
     e.preventDefault()
     if (!fields.name.trim()) return
-    onAdd({
+    if (saving) return
+    setSaving(true)
+    try { await onAdd({
       name:     fields.name.trim(),
       calories: parseInt(fields.calories)  || 0,
       protein:  parseFloat(fields.protein) || 0,
@@ -276,9 +281,11 @@ function EntryForm({ date, favorites, onAdd, onClose, presetFav }) {
       fat:      parseFloat(fields.fat)     || 0,
       mealType: fields.mealType,
       time:     fields.time || null,
-      date,
+      date: fields.date || date,
     })
     onClose()
+    } catch {setError('Не удалось сохранить запись. Проверьте подключение.')}
+    finally {setSaving(false)}
   }
 
   const handlePhotoChange = (e) => {
@@ -305,7 +312,7 @@ function EntryForm({ date, favorites, onAdd, onClose, presetFav }) {
   return (
     <div className="bg-card border border-border-2 rounded-xl p-4 animate-slide-up">
       <div className="flex items-center justify-between mb-3">
-        <span className="text-sm font-medium text-text">Новая запись · {fmtDate(date)}</span>
+        <span className="text-sm font-medium text-text">{entry?'Изменить запись':'Новая запись'} · {fmtDate(date)}</span>
         <button onClick={onClose} className="text-subtle hover:text-text transition-colors">
           <X className="w-4 h-4" />
         </button>
@@ -335,6 +342,8 @@ function EntryForm({ date, favorites, onAdd, onClose, presetFav }) {
           className="w-full bg-bg border border-border-2 rounded-lg px-3 py-2 text-sm text-text placeholder-subtle outline-none focus:border-[#10b981]/50 transition-colors"
         />
 
+        {entry && <input type="date" aria-label="Дата питания" required value={fields.date}
+          onChange={e=>set('date',e.target.value)} className="rounded-lg border border-border w-full bg-bg px-2 py-2"/>}
         {/* Time */}
         <div className="flex items-center gap-2">
           <Clock className="w-3.5 h-3.5 text-subtle shrink-0" />
@@ -348,7 +357,7 @@ function EntryForm({ date, favorites, onAdd, onClose, presetFav }) {
         </div>
 
         {/* Macros row */}
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {[
             { key: 'calories', label: 'Калории', placeholder: '0 ккал' },
             { key: 'protein',  label: 'Белки г', placeholder: '0' },
@@ -359,7 +368,7 @@ function EntryForm({ date, favorites, onAdd, onClose, presetFav }) {
               <span className="text-[9px] text-subtle uppercase tracking-wider">{label}</span>
               <input
                 type="number" min="0" step={key === 'calories' ? '1' : '0.1'}
-                value={fields[key]}
+                aria-label={label} value={fields[key]}
                 onChange={e => set(key, e.target.value)}
                 placeholder={placeholder}
                 className="w-full bg-bg border border-border-2 rounded-lg px-2 py-1.5 text-xs text-text outline-none focus:border-[#10b981]/50 transition-colors"
@@ -429,13 +438,14 @@ function EntryForm({ date, favorites, onAdd, onClose, presetFav }) {
           </div>
         )}
 
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <div className="flex gap-2 pt-1">
           <button
             type="submit"
-            disabled={!fields.name.trim()}
+            disabled={saving || !fields.name.trim()}
             className="flex-1 py-2 bg-[#10b981]/20 text-[#10b981] rounded-lg text-sm font-medium hover:bg-[#10b981]/30 disabled:opacity-40 transition-colors"
           >
-            Добавить
+            {entry?'Сохранить':'Добавить'}
           </button>
           <button type="button" onClick={onClose} className="px-4 py-2 text-subtle hover:text-text text-sm transition-colors">
             Отмена
@@ -448,9 +458,11 @@ function EntryForm({ date, favorites, onAdd, onClose, presetFav }) {
 
 // ─── Entry Card ───────────────────────────────────────────────────────────────
 
-function EntryCard({ entry, onRemove, onFavorite }) {
+function EntryCard({ entry, onRemove, onFavorite, onUpdate }) {
+  const [editing,setEditing]=useState(false)
   const [confirmDel, setConfirmDel] = useState(false)
 
+  if(editing) return <EntryForm entry={entry} date={entry.date} favorites={[]} onClose={()=>setEditing(false)} onAdd={fields=>onUpdate(entry.id,fields)}/>
   return (
     <div className="flex items-center gap-3 px-3 py-2 group hover:bg-surface-2 transition-colors rounded-lg">
       <div className="flex-1 min-w-0">
@@ -464,7 +476,8 @@ function EntryCard({ entry, onRemove, onFavorite }) {
         </div>
       </div>
 
-      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+      <div className="flex items-center gap-1 shrink-0">
+        <button aria-label="Изменить питание" className="p-2 text-subtle" onClick={()=>setEditing(true)}><Edit2 size={16}/></button>
         <button
           type="button"
           title="В избранное"
@@ -947,6 +960,11 @@ export default function NutritionModule() {
                               <EntryCard
                                 key={entry.id}
                                 entry={entry}
+                                onUpdate={async (id, fields)=>{
+                                  const saved=await foodEntriesRepo.update(id,fields)
+                                  setEntries(prev=>prev.map(item=>item.id===id?saved:item))
+                                  if (entry.date!==saved.date) setSelectedDate(saved.date)
+                                }}
                                 onRemove={removeEntry}
                                 onFavorite={addFavorite}
                               />

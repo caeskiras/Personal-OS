@@ -515,7 +515,7 @@ function QuickAdd({ onAdd }) {
 
 // ─── main component ────────────────────────────────────────────────────────────
 
-export default function HabitsModule() {
+export default function HabitsModule({Tools, launchView} = {}) {
   const { userId } = useOS()
 
   const [habits,      setHabits]      = useState([])
@@ -695,6 +695,7 @@ export default function HabitsModule() {
         </div>
       </div>
 
+      {Tools && <Tools module="habits" view={launchView} />}
       {/* Two-column layout: list (left) + calendar (right) */}
       <div className="flex gap-6 items-start flex-col lg:flex-row">
 

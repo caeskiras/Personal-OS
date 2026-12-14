@@ -998,7 +998,7 @@ function TasksCalendar({
 
 const EMPTY_EDIT = { title: '', description: '', status: 'todo', priority: 'medium', due_date: '', tags: [], project_id: null, recurrence: 'none' }
 
-export default function TasksModule() {
+export default function TasksModule({Tools, launchView} = {}) {
   const { userId } = useOS()
   const inputRef   = useRef(null)
 
@@ -1412,6 +1412,7 @@ export default function TasksModule() {
         </div>
       </div>
 
+      {Tools && <Tools module="tasks" view={launchView} />}
       {/* View switcher */}
       <div className="flex items-center gap-1 mb-4 bg-surface border border-border rounded-lg p-0.5 w-fit">
         <button

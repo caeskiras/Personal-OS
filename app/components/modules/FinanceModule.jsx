@@ -294,7 +294,7 @@ function TransactionCard({ tx, categories, onRemove, onUpdate }) {
 
   const startEdit = () => {
     setEf({ type: tx.type, amount: String(tx.amount), categoryId: tx.categoryId, note: tx.note ?? '', date: tx.date })
-    setEditing(true)
+    setExpanded(true); setEditing(true)
   }
 
   const saveEdit = (e) => {
@@ -332,10 +332,11 @@ function TransactionCard({ tx, categories, onRemove, onUpdate }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           <span className={`font-semibold text-sm ${isIncome ? 'text-[#22c55e]' : 'text-[#ef4444]'}`}>
             {isIncome ? '+' : '−'}{fmtMoney(tx.amount)} ₽
           </span>
+          {!editing && <button aria-label="Изменить операцию" className="p-2 text-subtle" onClick={e=>{e.stopPropagation();startEdit()}}><Edit2 size={16}/></button>}
           <div onClick={e => e.stopPropagation()}>
             {confirmDel ? (
               <div className="flex items-center gap-1 text-xs">
@@ -374,7 +375,7 @@ function TransactionCard({ tx, categories, onRemove, onUpdate }) {
             ))}
           </div>
           <div className="flex gap-2 items-center">
-            <input type="number" min="0" step="0.01" value={ef.amount}
+            <input type="number" aria-label="Сумма" required min="0.01" step="0.01" value={ef.amount}
               onChange={e => setEfF('amount', e.target.value)}
               className="flex-1 bg-bg border border-border-2 rounded px-2 py-1.5 text-xs text-text outline-none focus:border-[#f59e0b]/50"
             />

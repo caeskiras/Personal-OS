@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { MODULE_ICONS } from '../../../lib/moduleIcons'
+import Sketch from '../Sketch'
 import SidePanel from '../SidePanel'
 import EmptyState from '../EmptyState'
 import { useEditor, EditorContent } from '@tiptap/react'
@@ -344,6 +345,7 @@ function EntryCard({ entry, tags, onEdit, onDelete }) {
           {entry.title && (
             <h3 className="text-sm font-semibold text-text mb-1 truncate">{entry.title}</h3>
           )}
+          {entry.drawing?.length>0 && <Sketch lines={entry.drawing}/>}
           {snippet && (
             <p className="text-xs text-subtle leading-relaxed line-clamp-2">{snippet}</p>
           )}
@@ -371,10 +373,10 @@ function EntryCard({ entry, tags, onEdit, onDelete }) {
           ) : (
             <>
               <button onClick={() => onEdit(entry)}
-                className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg hover:bg-muted/10 text-subtle transition-all"
+                className="md:opacity-0 group-hover:opacity-100 p-1.5 rounded-lg hover:bg-muted/10 text-subtle transition-all"
               ><Edit2 className="w-3.5 h-3.5" /></button>
               <button onClick={() => setConfirmDelete(true)}
-                className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg hover:bg-red-500/10 text-subtle hover:text-[#ef4444] transition-all"
+                className="md:opacity-0 group-hover:opacity-100 p-1.5 rounded-lg hover:bg-red-500/10 text-subtle hover:text-[#ef4444] transition-all"
               ><Trash2 className="w-3.5 h-3.5" /></button>
             </>
           )}
@@ -392,6 +394,8 @@ function EditorPanel({ entry, tags, userId, onSave, onClose, onTagsChange }) {
 
   const [date,       setDate]       = useState(entry?.date    || localStr())
   const [title,      setTitle]      = useState(entry?.title   || '')
+  const [drawing,setDrawing]=useState(entry?.drawing || [])
+  const [saveError,setSaveError]=useState(false)
   const [content,    setContent]    = useState(entry?.content || '')
   const [mood,       setMood]       = useState(entry?.mood    || null)
   const [selTags,    setSelTags]    = useState(entry?.tags    || [])
@@ -407,9 +411,10 @@ function EditorPanel({ entry, tags, userId, onSave, onClose, onTagsChange }) {
   }
 
   const save = async () => {
-    if (!content.trim() && !title.trim()) return
+    if (!content.trim() && !title.trim() && !drawing.length) return
     setSaving(true)
-    try { await onSave({ id: entry?.id, date, title, content, mood, tags: selTags }) }
+    try { await onSave({ id: entry?.id, date, title, content, mood, tags: selTags, drawing: process.env.NEXT_PUBLIC_LOCAL_WORKSPACE === "true" ? drawing : undefined }) }
+    catch {setSaveError(true)}
     finally { setSaving(false) }
   }
 
@@ -455,6 +460,8 @@ function EditorPanel({ entry, tags, userId, onSave, onClose, onTagsChange }) {
         {/* Rich editor */}
         <RichEditor defaultContent={content} onChange={setContent} />
 
+        {process.env.NEXT_PUBLIC_LOCAL_WORKSPACE === 'true' && <Sketch lines={drawing} onChange={setDrawing}/>}
+        {saveError && <p role="alert" className="text-danger">Запись не сохранена. Проверьте подключение.</p>}
         {/* Tags */}
         <div>
           <p className="text-[10px] text-muted uppercase tracking-widest mb-2">Теги</p>
@@ -493,7 +500,7 @@ function EditorPanel({ entry, tags, userId, onSave, onClose, onTagsChange }) {
         <button onClick={onClose}
           className="flex-1 py-2.5 text-sm text-subtle border border-border hover:border-muted rounded-xl transition-colors"
         >Отмена</button>
-        <button onClick={save} disabled={saving || (!content.trim() && !title.trim())}
+        <button onClick={save} disabled={saving || (!content.trim() && !title.trim() && !drawing.length)}
           className="flex-[2] py-2.5 text-sm bg-[#6c63ff] hover:bg-[#8b85ff] text-white font-medium rounded-xl transition-colors disabled:opacity-40"
         >
           {saving ? 'Сохранение...' : 'Сохранить'}
@@ -564,25 +571,11 @@ export default function JournalModule() {
 
   // ── CRUD ────────────────────────────────────────────────────────────────────
 
-  const saveEntry = useCallback(async ({ id, date, title, content, mood, tags: entryTags }) => {
-    if (id) {
-      const snapshot = entries
-      setEntries(p => p.map(e => e.id === id ? { ...e, title, content, mood, tags: entryTags, date } : e))
-      setPanel(null)
-      try {
-        const saved = await journalRepo.update(id, { title, content, mood, tags: entryTags, date })
-        setEntries(p => p.map(e => e.id === id ? saved : e))
-      } catch { setEntries(snapshot) }
-    } else {
-      const optimistic = { id: `tmp-${Date.now()}`, title, content, mood, tags: entryTags, date, created_at: new Date().toISOString() }
-      setEntries(p => [optimistic, ...p])
-      setPanel(null)
-      try {
-        const saved = await journalRepo.create(userId, { title, content, mood, tags: entryTags, date })
-        setEntries(p => p.map(e => e.id === optimistic.id ? saved : e))
-      } catch { setEntries(p => p.filter(e => e.id !== optimistic.id)) }
-    }
-  }, [entries, userId])
+  const saveEntry = useCallback(async ({ id, ...fields }) => {
+    const saved = id ? await journalRepo.update(id,fields) : await journalRepo.create(userId,fields)
+    setEntries(list=>id ? list.map(e=>e.id===id?saved:e) : [saved,...list])
+    setPanel(null)
+  }, [userId])
 
   const deleteEntry = useCallback(async id => {
     const snapshot = entries

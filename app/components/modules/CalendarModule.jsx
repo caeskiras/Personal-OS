@@ -481,7 +481,7 @@ function NavHeader({ view, setView, current, navigate, goToday, layers, setLayer
 
 // ─── MeetingsTab ──────────────────────────────────────────────────────────────
 
-function MeetingsTab({ userId, meetings, setMeetings, showToast, createNow, notifications }) {
+function MeetingsTab({ slots, userId, meetings, setMeetings, showToast, createNow, notifications }) {
   const [showForm,  setShowForm]  = useState(!!createNow)
   const [lead, setLead] = useState(0)
   const [saving,    setSaving]    = useState(false)
@@ -526,7 +526,7 @@ function MeetingsTab({ userId, meetings, setMeetings, showToast, createNow, noti
       const endAt   = new Date(startAt.getTime() + mDur * 60000)
       if (!Number.isFinite(+startAt) || startAt <= new Date()) { setFormErr('Выберите будущее время'); return }
       if (lead && +startAt - lead * 60000 <= Date.now()) { setFormErr('Выберите более позднее время или напоминание ближе к встрече'); return }
-      if (meetings.some(item => item.status !== 'cancelled' && new Date(item.start_at) < endAt && new Date(item.end_at) > startAt)) {
+      if ([...meetings,...slots].some(item => item.status !== 'cancelled' && new Date(item.start_at) < endAt && new Date(item.end_at) > startAt)) {
         setFormErr('На это время уже есть встреча'); return
       }
       const created = await meetingsRepo.create(userId, {
@@ -988,7 +988,7 @@ function BookingLinkTab({ userId, showToast }) {
 
 // ─── Main component ────────────────────────────────────────────────────────────
 
-export default function CalendarModule({ launchView, notifications } = {}) {
+export default function CalendarModule({ launchView, notifications, Tools } = {}) {
   const { userId } = useOS()
   const router     = useRouter()
 
@@ -1005,7 +1005,8 @@ export default function CalendarModule({ launchView, notifications } = {}) {
   const [toast,         setToast]         = useState(null)
 
   // ── ui state ──
-  const [tab,     setTab]     = useState(['meeting','meetings'].includes(launchView) ? 'meetings' : 'calendar')
+  const [slots, setSlots] = useState([])
+  const [tab,     setTab]     = useState(['meeting','meetings','link'].includes(launchView) || launchView?.startsWith('book_') ? 'meetings' : 'calendar')
   const [view,    setView]    = useState('month')
   const [current, setCurrent] = useState(() => new Date())
   const [layers,  setLayers]  = useState({ tasks: true, habits: true, workouts: true, nutrition: true, sleep: true, finance: true, meetings: true })
@@ -1069,10 +1070,10 @@ export default function CalendarModule({ launchView, notifications } = {}) {
       ...(layers.nutrition ? normalizeFoodEvents(foodEntries)           : []),
       ...(layers.sleep     ? normalizeSleepEvents(sleepEntries)         : []),
       ...(layers.finance   ? normalizeFinanceEvents(transactions)       : []),
-      ...(layers.meetings  ? normalizeMeetingEvents(meetings)           : []),
+      ...(layers.meetings  ? normalizeMeetingEvents([...meetings,...slots])           : []),
     ]
     return buildDayMap(events)
-  }, [tasks, habits, completions, workouts, foodEntries, sleepEntries, transactions, meetings, layers])
+  }, [tasks, habits, completions, workouts, foodEntries, sleepEntries, transactions, meetings, slots, layers])
 
   // ── navigation ────────────────────────────────────────────────────────────────
 
@@ -1163,6 +1164,7 @@ export default function CalendarModule({ launchView, notifications } = {}) {
         ))}
       </div>
 
+      {Tools && <Tools module="calendar" view={launchView} hidden={tab!=='meetings'} onSlots={setSlots} />}
       {/* Tab: Calendar */}
       {tab === 'calendar' && (
         <>
@@ -1208,7 +1210,7 @@ export default function CalendarModule({ launchView, notifications } = {}) {
 
       {/* Tab: Meetings */}
       {tab === 'meetings' && (
-        <MeetingsTab
+        <MeetingsTab slots={slots}
           createNow={launchView === 'meeting'}
           notifications={notifications}
           userId={userId}

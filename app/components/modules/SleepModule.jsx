@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import EmptyState from '../EmptyState'
 import {
-  Plus, X, AlertCircle, ChevronLeft, ChevronRight, Star, Watch, Trash2,
+  Plus, X, AlertCircle, ChevronLeft, ChevronRight, Star, Watch, Trash2, Edit2,
 } from 'lucide-react'
 import { useOS }       from '../../../lib/store'
 import { MODULE_ICONS } from '../../../lib/moduleIcons'
@@ -275,7 +275,7 @@ function SleepCard({ entry, onRemove, onUpdate }) {
 
   const startEdit = () => {
     setEf({ date: entry.date, bedtime: entry.bedtime || '', wakeTime: entry.wakeTime || '', quality: entry.quality, notes: entry.notes || '' })
-    setEditing(true)
+    setExpanded(true); setEditing(true)
   }
   const saveEdit = (e) => {
     e.preventDefault()
@@ -307,6 +307,7 @@ function SleepCard({ entry, onRemove, onUpdate }) {
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
+          {!editing && <button aria-label="Изменить сон" className="p-2 text-subtle" onClick={startEdit}><Edit2 size={16}/></button>}
           {confirmDel ? (
             <div className="flex items-center gap-1 text-xs">
               <button onClick={() => onRemove(entry.id)} className="text-danger font-medium px-1">Да</button>

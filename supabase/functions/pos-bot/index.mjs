@@ -10,6 +10,9 @@ const menus = {
   today: ['План на сегодня', 'home', 'Сегодня'],
   meeting: ['Записать встречу', 'meeting', 'Новая встреча'],
   meetings: ['Предстоящие встречи', 'meetings', 'Мои встречи'],
+  link: ['Создать ссылку на встречу', 'link', 'Ссылка на встречу'],
+  shared: ['Приглашения и общие задачи', 'shared', 'Общие задачи'],
+  reminders: ['Напоминания о задачах и привычках', 'reminders', 'Напоминания'],
   calendar: ['Календарь', 'calendar', 'Календарь'],
   tasks: ['Открыть задачи', 'tasks', 'Задачи'],
   habits: ['Трекер привычек', 'habits', 'Привычки'],
@@ -19,7 +22,7 @@ const menus = {
   analytics: ['Посмотреть прогресс', 'analytics', 'Аналитика'],
   modules: ['Все разделы', 'modules', 'Все разделы'],
   settings: ['Настройки и безопасность', 'settings', 'Настройки'],
-  alerts: ['Разрешить напоминания о встречах', 'meetings', 'Мои встречи'],
+  alerts: ['Разрешить уведомления', 'meetings', 'Мои встречи'],
   stop: ['Остановить напоминания', 'settings', 'Настройки'],
   help: ['Как пользоваться ботом', 'modules', 'Все разделы'],
 }
@@ -34,7 +37,7 @@ const button = command => ({
   ...(command==='today' ? {style:'primary'} : {}),
   web_app:{url:app+'?view='+menus[command][1]},
 })
-const shortcuts = [['today'],['tasks','calendar'],['meeting','meetings'],['habits','focus'],['modules','settings']]
+const shortcuts = [['today'],['tasks','calendar'],['meeting','meetings'],['link','shared'],['habits','focus'],['modules','settings']]
 
 export function reply(update) {
   const msg = update?.message
@@ -43,17 +46,27 @@ export function reply(update) {
   const match = msg.text?.match(/^\/([a-z]+)(?:@personalos_posbot)?(?:\s|$)/i)
   const name = match?.[1].toLowerCase()
   if (!name || !Object.hasOwn(menus,name)) return null
+  const deep = name==='start' && msg.text.match(/^\/start\s+((?:book|task)_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/)
+  if (deep) {
+    const booking=deep[1].startsWith('book_')
+    return {name:'invite',message:{chat_id:msg.chat.id,
+      text:booking?'Проверьте время встречи и подтвердите запись.':'Откройте приглашение и решите, принять ли задачу.',
+      reply_markup:{inline_keyboard:[[{text:booking?'Выбрать встречу':'Посмотреть задачу',web_app:{url:app+'?view='+deep[1]}}]]}}}
+  }
   const messages = {
+    link:'<b>Одноразовая ссылка</b>\nВыберите время в приложении или отправьте команду по Москве в формате <code>/link ДД.ММ.ГГГГ ЧЧ:ММ 30</code>. Последнее число — длительность в минутах.',
+    shared:'<b>Совместные задачи</b>\nВведите @username в приложении. Общая задача появится у обоих после принятия.',
+    reminders:'<b>Уведомления</b>\nНастройте разовое напоминание о задаче или время привычки по дням её расписания. /stop отключает доставку, /alerts включает её.',
     start: '<b>С чего начнём?</b>\nОткройте план на сегодня или добавьте встречу. В календаре можно выбрать, за сколько минут напомнить о ней.',
-    help: '<b>С чего начать</b>\n/meeting — создать встречу и выбрать напоминание\n/meetings — посмотреть или отменить встречу\n/alerts — снова разрешить уведомления\n/stop — отключить их\n\nВводите личные данные только в приложении. Бот не просит код входа, пароль или токен.',
+    help: '<b>С чего начать</b>\n/link — ссылка для записи\n/shared — совместные задачи\n/reminders — напоминания\n/meeting — создать встречу и выбрать напоминание\n/meetings — посмотреть или отменить встречу\n/alerts — снова разрешить уведомления\n/stop — отключить их\n\nВводите личные данные только в приложении. Бот не просит код входа, пароль или токен.',
     meeting: '<b>Новая встреча</b>\nВыберите дату, время и напоминание. Контакты заполнять необязательно. Гостю ничего не отправится.',
-    alerts: '<b>Уведомления разрешены</b>\nВыберите время напоминания при создании встречи. Отключить все напоминания можно командой /stop.',
-    stop: '<b>Уведомления отключены</b>\nВстречи остались в календаре. Чтобы снова получать напоминания, отправьте /alerts.',
+    alerts: '<b>Уведомления разрешены</b>\nВключены уведомления о встречах, задачах и привычках. Отключить все напоминания можно командой /stop.',
+    stop: '<b>Уведомления отключены</b>\nВаши записи сохранены. Чтобы снова получать напоминания, отправьте /alerts.',
     settings: '<b>Настройки</b>\nЗдесь можно скачать копию записей и завершить сеансы Personal OS.',
   }
   const main = ['start','help'].includes(name)
   const rows = main ? shortcuts : [[name],['today','modules'].filter(k=>k!==name)].filter(row=>row.length)
-  return { name, message:{chat_id:msg.chat.id,parse_mode:'HTML',
+  return { name, slot:name==='link' ? parseSlot(msg.text) : null, message:{chat_id:msg.chat.id,parse_mode:'HTML',
     text:messages[name] || '<b>'+menus[name][2]+'</b>\nЗаписи откроются в Personal OS.',
     reply_markup:{inline_keyboard:rows.map(row=>row.map(button))} } }
 }
@@ -76,14 +89,43 @@ export async function sendReply(api, {name,message}) {
   return api('sendMessage',message)
 }
 
+export function parseSlot(text) {
+  const match = text.trim().match(/^\/link(?:@personalos_posbot)?\s+(\d\d)\.(\d\d)\.(\d{4})\s+([01]\d|2[0-3]):([0-5]\d)(?:\s+(15|30|45|60|90|120))?$/i)
+  if (!match) return null
+  const [,day,month,year,hour,minute,length] = match
+  const local = year+'-'+month+'-'+day+'T'+hour+':'+minute
+  const stamp=Date.parse(local+'+03:00')
+  if (!Number.isFinite(stamp) || new Date(stamp+10800000).toISOString().slice(0,16)!==local) return null
+  return {starts:new Date(stamp).toISOString(),minutes:Number(length||30),label:day+'.'+month+'.'+year+' '+hour+':'+minute+' МСК'}
+}
+
+const alerts = {
+  task:['⏰ Пора вернуться к задаче.', 'tasks'],
+  habit:['🌱 Время для привычки.', 'habits'],
+  invite:['Вам предложили совместную задачу. Проверьте приглашение.', 'shared'],
+  accepted:['Приглашение к задаче принято.', 'shared'],
+  closed:['Совместная задача закрыта или приглашение отклонено.', 'shared'],
+  booked:['Гость подтвердил запись на встречу.', 'meetings'],
+  cancelled:['Встреча по ссылке отменена.', 'meetings'],
+}
+
 export function reminder(row, now=Date.now()) {
+  const [kind,event] = (row.meeting_id||'').split(':')
+  const alert = alerts[kind==='event'?event:kind]
+  if (Array.isArray(alert)) {
+    const target=button(alert[1])
+    if (['task','habit'].includes(kind) && /^[a-z0-9-]{1,80}$/i.test(event)) {
+      target.web_app.url=app+'?view='+(kind==='task'?'alarm_':'habit_')+event
+    }
+    return {chat_id:row.telegram_id,text:alert[0],reply_markup:{inline_keyboard:[[target]]}}
+  }
   const minutes = Math.ceil((new Date(row.starts).getTime()-now)/60000)
   if (!(minutes>0 && minutes<=60)) return null
   return {chat_id:row.telegram_id,text:'⏰ Встреча через '+minutes+' мин. Подробности в календаре.',
     reply_markup:{inline_keyboard:[[button('meetings')]]}}
 }
 
-async function setup(api, secret) {
+async function setup(api, secret, preservePhoto) {
   if ((await api('getMe')).id !== 9253320779) throw Error()
   const previous = await api('getWebhookInfo')
   if (previous.url && previous.url !== hook) throw Error('different_hook')
@@ -95,6 +137,7 @@ async function setup(api, secret) {
   if (active.url !== hook) throw Error()
   const actual = await api('getMyCommands',{scope:{type:'all_private_chats'}})
   if (actual.length !== commands.length) throw Error()
+  if (preservePhoto) return true
   try {
     const image = await fetch(app+'avatar.jpg',{redirect:'error',signal:AbortSignal.timeout(6000)})
     if (!image.ok || !image.headers.get('content-type')?.includes('image/jpeg')) throw Error()
@@ -129,18 +172,23 @@ export function botHandler(sql, token, send) {
       await db(tx=>tx`update personal_os_mini.bot_state set status='waiting',last_tick=now()`)
       return 204
     }
-    const version = await hex('config-1:'+token)
+    const version = await hex('config-2:'+token)
     const [state] = await db(tx=>tx`select version,status from personal_os_mini.bot_state`)
     if (state.version!==version || !['ready','no_avatar'].includes(state.status)) {
       let status
-      try { status = await setup(api,await hex('webhook:'+token)) ? 'ready' : 'no_avatar' }
+      try { status = await setup(api,await hex('webhook:'+token),state.status==='ready') ? 'ready' : 'no_avatar' }
       catch (e) { status = e.message==='different_hook' ? 'different_hook' : 'setup_failed' }
       await db(tx=>tx`update personal_os_mini.bot_state set version=${version},status=${status},last_tick=now()`)
       if (!['ready','no_avatar'].includes(status)) return 204
     }
     await db(async tx=>{
       await tx`delete from personal_os_mini.bot_updates where seen_at < now()-interval '2 days'`
-      await tx`delete from personal_os_mini.reminders where starts <= now()`
+      await tx`with next as (
+        select telegram_id,meeting_id,personal_os_mini.next_habit(repeat_rule,now()) as alarm
+        from personal_os_mini.reminders where repeat_rule is not null and (sent or starts<=now() or attempts>=3))
+        update personal_os_mini.reminders r set sent=false,attempts=0,due=n.alarm,starts=n.alarm+interval '1 hour'
+        from next n where n.telegram_id=r.telegram_id and n.meeting_id=r.meeting_id and n.alarm is not null`
+      await tx`delete from personal_os_mini.reminders where starts <= now() and repeat_rule is null`
       await tx`update personal_os_mini.bot_state set last_tick=now()`
     })
     const due = await db(tx=>tx`with batch as (
@@ -181,6 +229,16 @@ export function botHandler(sql, token, send) {
           on conflict do nothing returning 1`
         if (!rows.length) return false
         const id = action.message.chat_id
+        if (action.slot) {
+          const {starts,minutes,label}=action.slot
+          await tx`select set_config('pos.account',${String(id)},true)`
+          const [row]=await tx`select personal_os_mini.new_slot(${starts},${minutes}) as key`
+          action.message.text=row.key
+            ? '<b>'+label+' · '+minutes+' мин</b>\nОтправьте ссылку одному гостю. Записаться сможет первый подтвердивший.\nhttps://t.me/personalos_posbot?start=book_'+row.key
+            : 'Время занято или недоступно. Выберите свободное время в ближайшие 12 месяцев.'
+          action.message.link_preview_options={is_disabled:true}
+          action.message.reply_markup={inline_keyboard:[[button('meetings')]]}
+        }
         if (action.name==='stop') await tx`insert into personal_os_mini.muted values (${id}) on conflict do nothing`
         if (action.name==='alerts') await tx`delete from personal_os_mini.muted where telegram_id=${id}`
         return true
