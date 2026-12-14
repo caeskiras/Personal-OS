@@ -190,28 +190,33 @@ export function botHandler(sql, token, send) {
       await tx`delete from personal_os_mini.bot_updates where seen_at < now()-interval '2 days'`
       await tx`with next as (
         select telegram_id,meeting_id,personal_os_mini.next_habit(repeat_rule,now()) as alarm
-        from personal_os_mini.reminders where repeat_rule is not null and (sent or starts<=now() or (attempts>=3 and lease_until<=now())))
+        from personal_os_mini.reminders where repeat_rule is not null and (sent or starts<=now()))
         update personal_os_mini.reminders r set sent=false,attempts=0,lease_until=null,due=n.alarm,starts=n.alarm+interval '1 hour'
         from next n where n.telegram_id=r.telegram_id and n.meeting_id=r.meeting_id and n.alarm is not null`
       await tx`delete from personal_os_mini.reminders where starts <= now() and repeat_rule is null`
       await tx`update personal_os_mini.bot_state set last_tick=now()`
     })
+    // Claim a scheduled occurrence once, before making the external request.
+    // Timeouts and lost acknowledgements are ambiguous: never replay them.
     const due = await db(tx=>tx`with batch as (
-        select telegram_id,meeting_id from personal_os_mini.reminders r where not sent and attempts<3
-        and (lease_until is null or lease_until<=now()) and due<=now() and starts>now() and not exists
+        select telegram_id,meeting_id from personal_os_mini.reminders r where not sent and attempts=0
+        and due<=now() and starts>now() and not exists
           (select 1 from personal_os_mini.muted m where m.telegram_id=r.telegram_id)
         order by due limit 15 for update skip locked)
-      update personal_os_mini.reminders r set lease_until=now()+interval '30 seconds',attempts=attempts+1
+      update personal_os_mini.reminders r set lease_until=null,attempts=1
         from batch where r.telegram_id=batch.telegram_id and r.meeting_id=batch.meeting_id
-        returning r.telegram_id::text,r.meeting_id,r.starts,r.lease_until::text as lease`)
+        returning r.telegram_id::text,r.meeting_id,r.starts,extract(epoch from r.due)::text as occurrence`)
     await Promise.all(due.map(async row=>{
       const msg = reminder(row)
       if (!msg) return
-      // Failed requests stay unsent. The lease expires even if this worker stops mid-request.
-      try { await api('sendMessage',msg) } catch { return }
+      try { await api('sendMessage',msg) }
+      catch (error) {
+        console.warn('pos-bot: unconfirmed notification',Number.isInteger(error?.code)?error.code:'unknown')
+        return
+      }
       await db(tx=>tx`update personal_os_mini.reminders set sent=true,lease_until=null
         where telegram_id=${row.telegram_id} and meeting_id=${row.meeting_id}
-          and lease_until=${row.lease}::timestamptz`)
+          and attempts=1 and extract(epoch from due)=${row.occurrence}::numeric`)
     }))
     return 204
   }
