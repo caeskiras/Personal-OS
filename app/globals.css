@@ -184,6 +184,7 @@ html[data-mobile-viewport] .os-shell :is(input, textarea, [contenteditable="true
   input[type="tel"],
   input[type="url"],
   input[type="date"],
+  input[type="datetime-local"],
   input[type="time"],
   [contenteditable="true"],
   textarea,
@@ -262,4 +263,26 @@ select { color-scheme: var(--select-scheme, dark); }
 .tiptap-editor ul[data-type="taskList"] li[data-checked="true"] > div,
 .tiptap-view  ul[data-type="taskList"] li[data-checked="true"] > div {
   text-decoration: line-through; opacity: 0.5;
+}
+
+/* Measure space left after Telegram insets and the navigation sidebar. */
+.task-board { container-type: inline-size; }
+@container (min-width: 880px) {
+  .task-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 32%);
+    align-items: start;
+    gap: 1.5rem;
+  }
+  .task-columns > :first-child { grid-column: 2; grid-row: 1; }
+  .task-columns > :last-child { grid-column: 1; grid-row: 1; }
+}
+
+@container (min-width: 800px) {
+  .meeting-columns {
+    display: grid;
+    grid-template-columns: minmax(320px, 40%) minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+  }
 }

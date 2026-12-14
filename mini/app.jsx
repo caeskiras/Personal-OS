@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { useEffect, useMemo, useState } from 'react'
 import { AuthProvider } from '../lib/auth'
 import { OSProvider, useOS } from '../lib/store'
-import { transact, connect, checkCloud, cloud, migrate, canClean, removeDeviceCopy, logout } from './client'
+import { share, transact, connect, checkCloud, cloud, migrate, canClean, removeDeviceCopy, logout } from './client'
 import { Route } from './navigation'
 import { initialPath, launchView } from './client'
 import ThemeProvider from '../app/components/ThemeProvider'
@@ -14,6 +14,43 @@ import ModuleView from '../app/components/ModuleView'
 import AnalyticsScreen from '../app/components/AnalyticsScreen'
 import Tools from './Tools'
 import ThemeSwitcher from '../app/components/ThemeSwitcher'
+
+function ReminderSettings() {
+  const [prefs,setPrefs] = useState(null)
+  const [saving,setSaving] = useState(false)
+  const [error,setError] = useState('')
+  useEffect(() => {
+    transact(false, data => data.reminder_settings || {}).then(setPrefs)
+      .catch(() => setError('Не удалось загрузить настройки.'))
+  }, [])
+  async function toggle(key) {
+    if (!prefs || saving) return
+    const next = { ...prefs, [key]: prefs[key] === false }
+    setSaving(true)
+    setError('')
+    try {
+      await transact(true, data => { data.reminder_settings = next })
+      setPrefs(next)
+    } catch { setError('Не удалось сохранить настройки.') }
+    finally { setSaving(false) }
+  }
+  return <section className="bg-card rounded-xl border border-border p-4 space-y-3">
+    <h2 className="font-semibold">Уведомления в Telegram</h2>
+    {prefs && [['tasks','Задачи','Укажите дату и время по значку колокольчика в задаче.'],
+      ['habits','Привычки','В 12:00 и 18:00, если на сегодня остались невыполненные привычки.']].map(([key,title,description]) => (
+      <button key={key} type="button" className="flex items-center justify-between gap-4 w-full text-left py-2 disabled:opacity-60"
+        role="switch" aria-label={title} aria-checked={prefs[key] !== false} disabled={saving} onClick={() => toggle(key)}>
+        <span><span className="block font-medium text-sm">{title}</span>
+          <span className="block text-xs text-text-3 mt-1">{description}</span></span>
+        <span className={'flex shrink-0 rounded-full w-11 p-1 '+(prefs[key] !== false ? 'bg-accent justify-end' : 'bg-muted justify-start')}>
+          <span className="w-4 h-4 rounded-full bg-white"/>
+        </span>
+      </button>
+    ))}
+    <p className="text-xs text-text-3">Часовой пояс · {Intl.DateTimeFormat().resolvedOptions().timeZone}. Для доставки запустите бота командой /start. После /stop отправьте /alerts.</p>
+    {error && <p role="alert">{error}</p>}
+  </section>
+}
 
 function LocalSettings() {
   const [notice, setNotice] = useState('')
@@ -40,8 +77,9 @@ function LocalSettings() {
       setNotice('Проверьте загрузки. Некоторые версии Telegram не поддерживают скачивание файлов.')
     } catch { setNotice('Не удалось прочитать данные на устройстве.') }
   }
-  return <section className="p-5 max-w-xl mx-auto space-y-5">
+  return <section className="p-5 sm:p-8 max-w-4xl mx-auto space-y-5">
     <h1 className="text-2xl font-bold">Настройки</h1>
+    {cloud && <ReminderSettings />}
     <ThemeSwitcher />
     <div className="bg-card rounded-xl border border-border p-4 space-y-3">
       {cloud ? <>
@@ -71,13 +109,41 @@ function LocalSettings() {
   </section>
 }
 
-function Workspace({ path, ready, view }) {
+function InboxBanner({open}) {
+  const [count,setCount]=useState(0)
+  useEffect(()=>{
+    let current=true
+    const refresh=async()=>{
+      if (document.hidden) return
+      try {
+        const rows=await share('list')
+        if (current) setCount(rows.filter(r=>r.kind==='task' && !r.mine && r.state==='pending').length)
+      } catch { /* The dashboard remains usable if the inbox is temporarily unavailable. */ }
+    }
+    refresh()
+    const timer=setInterval(refresh,30000)
+    document.addEventListener('visibilitychange',refresh)
+    return ()=>{current=false;clearInterval(timer);document.removeEventListener('visibilitychange',refresh)}
+  },[])
+  return count ? <div className="px-4 sm:px-6 lg:px-8 pt-4 max-w-6xl mx-auto">
+    <button className="w-full text-left text-sm bg-accent/10 text-accent rounded-xl px-4 py-3 font-semibold" onClick={open}>
+      Приглашения в совместные задачи · {count} →
+    </button>
+  </div> : null
+}
+
+function Workspace({ path, ready, view, openInbox }) {
   const { isLoading } = useOS()
+  const [taskAlerts,setTaskAlerts] = useState(true)
+  useEffect(()=>{
+    if (cloud && path==='/modules/tasks') transact(false,data=>data.reminder_settings?.tasks!==false).then(setTaskAlerts).catch(()=>{})
+  },[path])
   if (isLoading) return <div className="p-6">Открываем Personal OS…</div>
   const pages = { '/home': HomeScreen, '/analytics': AnalyticsScreen, '/settings': LocalSettings, '/modules': ModuleStore }
   const Screen = pages[path]
   return <OSLayout activeRoute={path} showLocalNotice={!cloud}>
-    {Screen ? <Screen key={path} /> : <ModuleView Tools={cloud ? Tools : null} key={path} moduleId={path.split('/').pop()} launchView={view} notifications={ready.notifications} />}
+    {cloud && path==='/home' && <InboxBanner open={openInbox}/>}
+    {Screen ? <Screen key={path} /> : <ModuleView taskAlerts={taskAlerts} Tools={cloud ? Tools : null} key={path} moduleId={path.split('/').pop()} launchView={view} notifications={ready.notifications} />}
   </OSLayout>
 }
 
@@ -198,7 +264,7 @@ function App() {
           <button disabled={busy} className="w-full rounded-xl bg-accent text-white p-3" onClick={copyRecords}>Перенести мои записи</button>
           <button disabled={busy} className="w-full p-2" onClick={() => setReady({ ...ready, canImport: false })}>Продолжить без переноса</button>
         </section> :
-        <AuthProvider><OSProvider><ThemeProvider><Workspace path={path} ready={ready} view={view} /></ThemeProvider></OSProvider></AuthProvider>}
+        <AuthProvider><OSProvider><ThemeProvider><Workspace path={path} ready={ready} view={view} openInbox={()=>{setView('shared');setPath('/modules/tasks')}} /></ThemeProvider></OSProvider></AuthProvider>}
     </TelegramProvider>
   </Route.Provider>
 }

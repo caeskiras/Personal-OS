@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
-import { Bell, Users, Link2, Copy, RefreshCw, Check, ChevronDown } from 'lucide-react'
-import { share, transact } from './client'
+import { Users, Link2, Copy, RefreshCw, Check, ChevronDown } from 'lucide-react'
+import DateTimeField, { DurationField } from '../app/components/modules/DateTimeField'
+import { share } from './client'
 
 const input = 'block w-full min-w-0 bg-bg rounded-xl border border-border-2 px-3 py-2.5 text-sm text-text focus:border-accent outline-none'
 const primary = 'inline-flex items-center justify-center gap-2 min-h-10 rounded-xl bg-accent px-4 py-2 text-sm text-white disabled:opacity-50'
@@ -11,53 +12,6 @@ const localTime = value => {
   return new Date(+d - d.getTimezoneOffset()*60000).toISOString().slice(0,16)
 }
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-
-function AlarmForm({type,view}) {
-  const [rows,setRows] = useState([])
-  const [id,select] = useState(view?.match(/^(?:alarm|habit)_(.+)$/)?.[1] || '')
-  const [note,setNote] = useState('')
-  const [busy,setBusy] = useState(false)
-  const task = type==='tasks'
-  const load = () => transact(false, data => (data[type] || []).filter(r=>r.status!=='done'))
-    .then(list=>{setRows(list); select(prev=>list.some(r=>r.id===prev)?prev:list[0]?.id || '')})
-  useEffect(()=>{load().catch(()=>setNote('Не удалось загрузить список.'))},[type])
-  const row=rows.find(r=>r.id===id)
-  const when=task ? row?.notify_at : row?.notify_time
-  async function save(value) {
-    if (task && value && !(new Date(value)>new Date())) return setNote('Выберите будущее время.')
-    setBusy(true)
-    try {
-      await transact(true,data=>{
-        const target=data[type]?.find(r=>r.id===id && r.status!=='done')
-        if (!target) throw Error()
-        if (task) target.notify_at=value ? new Date(value).toISOString() : null
-        else { target.notify_time=value || null; target.notify_zone=value ? zone : null }
-      })
-      await load()
-      setNote(value?'Напоминание сохранено.':'Напоминание отключено.')
-    } catch {setNote('Не удалось сохранить. Обновите список.')}
-    finally {setBusy(false)}
-  }
-  return <section className="space-y-2">
-    <div className="flex items-center justify-between"><b>{task?'Задачи':'Привычки'}</b>
-      <button type="button" className={quiet} aria-label="Обновить список" onClick={()=>load().catch(()=>setNote('Ошибка загрузки'))}><RefreshCw size={15}/></button>
-    </div>
-    {!row ? <p className="text-subtle">{task?'Сначала добавьте задачу.':'Сначала добавьте привычку.'}</p> :
-    <form className="space-y-3" onSubmit={e=>{e.preventDefault();save(e.currentTarget.elements.alarm.value)}}>
-      <select aria-label={task?'Задача':'Привычка'} className={input} value={id} onChange={e=>{select(e.target.value);setNote('')}}>
-        {rows.map(r=><option key={r.id} value={r.id}>{r.notify_at||r.notify_time?'🔔 ':''}{task?r.title:r.name}</option>)}
-      </select>
-      <label className="block text-xs text-subtle">{task?'Напомнить один раз':'В дни привычки'} · {zone}
-        <input key={id+(when||'')} name="alarm" className={input+' mt-1'} type={task?'datetime-local':'time'} required
-          defaultValue={task?(when?localTime(when):localTime(Date.now()+3600000)):when||'09:00'}/>
-      </label>
-      {when && <p className="text-xs text-accent">{task ? (Date.parse(when)>Date.now()?fmt(when):'Время прошло') : when+' · '+row.notify_zone}</p>}
-      <div className="flex flex-wrap gap-2"><button disabled={busy} className={primary}>Сохранить</button>
-        {when && <button className={quiet} disabled={busy} type="button" onClick={()=>save(null)}>Отключить</button>}</div>
-    </form>}
-    <p role="status">{note}</p>
-  </section>
-}
 
 function CopyLink({item}) {
   const url='https://t.me/personalos_posbot?start='+(item.kind==='slot'?'book_':'task_')+item.key
@@ -73,7 +27,21 @@ function CopyLink({item}) {
   </div>
 }
 
-function Shared({kind,view,onSlots}) {
+function SlotFields() {
+  const [starts,setStarts] = useState(()=>localTime(Math.ceil((Date.now()+3600000)/900000)*900000))
+  const [minutes,setMinutes] = useState(30)
+  return <>
+    <p className="text-xs text-text-3">Начало · {zone}</p>
+    <input type="hidden" name="starts" value={starts}/>
+    <input type="hidden" name="minutes" value={minutes}/>
+    <DateTimeField value={starts} onChange={setStarts}/>
+    <DurationField value={minutes} onChange={setMinutes}/>
+    <p className="text-xs text-text-3">Время резервируется для одного гостя. После записи бот пришлёт подтверждение обоим. Напоминание за 15 минут, если до начала больше 15 минут.</p>
+  </>
+}
+
+const incoming = r=>r.kind==='task' && !r.mine && r.state==='pending'
+function Shared({kind,view,onSlots,onIncoming}) {
   const slot=kind==='slot'
   const key=/^(book|task)_[0-9a-f-]{36}$/.test(view||'')?view.slice(5):undefined
   const [items,setItems]=useState(null)
@@ -86,7 +54,9 @@ function Shared({kind,view,onSlots}) {
     const list=await share('list',{key})
     if (n!==seq.current) return
     const visible=list.filter(r=>r.kind===kind && (!slot || r.state==='active' || Date.parse(r.starts)>Date.now()))
-    setItems(visible.sort((a,b)=>Number(b.key===key)-Number(a.key===key)))
+    const priority = r=>r.key===key ? 2 : incoming(r) ? 1 : 0
+    setItems(visible.sort((a,b)=>priority(b)-priority(a)))
+    if (!slot) onIncoming(visible.filter(incoming).length)
     if (slot) onSlots?.(visible.filter(r=>r.state==='active'||r.mine).map(r=>({
       id:r.key,start_at:r.starts,end_at:r.ends,status:'confirmed',guest_name:r.state==='pending'?'Резерв по ссылке':r.other?'@'+r.other:'Встреча по ссылке',
     })))
@@ -95,7 +65,7 @@ function Shared({kind,view,onSlots}) {
     const refresh=()=>{if (!document.hidden) load().catch(()=>setNotice('Не удалось обновить список.'))}
     refresh()
     document.addEventListener('visibilitychange',refresh)
-    const timer=setInterval(refresh,45000)
+    const timer=setInterval(refresh,15000)
     return ()=>{++seq.current;clearInterval(timer);document.removeEventListener('visibilitychange',refresh)}
   },[key])
   async function run(op, fields, form) {
@@ -105,7 +75,7 @@ function Shared({kind,view,onSlots}) {
       await share(op,fields)
       form?.reset()
       setClosing('')
-      setNotice(({invite:'Приглашение создано. Если человек ещё не заходил в приложение, отправьте ему ссылку.',slot:'Ссылка готова. Отправьте её одному гостю.',accept:slot?'Вы записаны.':'Задача принята.',close:'Закрыто.',done:'Выполнено.',reopen:'Снова в работе.'})[op])
+      setNotice(({invite:'Приглашение сохранено на 7 дней. Если участник ещё не запускал бота, отправьте ему ссылку.',slot:'Ссылка готова. Отправьте её одному гостю.',accept:slot?'Вы записаны.':'Задача принята.',close:'Закрыто.',done:'Выполнено.',reopen:'Снова в работе.'})[op])
       await load().catch(()=>setNotice('Сохранено. Обновите список.'))
     } catch(e) {
       setNotice(e.status===401?'Откройте приложение заново.':e.status!==409?'Проверьте подключение и обновите список.':
@@ -122,25 +92,19 @@ function Shared({kind,view,onSlots}) {
       run('slot',{starts:starts.toISOString(),minutes:Number(data.get('minutes'))},form)
     } else run('invite',{handle:data.get('handle').trim().replace(/^@/,'').toLowerCase(),title:data.get('title').trim()},form)
   }
-  const guest=items?.some(r=>r.key===key&&!r.mine)
-  return <div className="space-y-3">
-    {!guest && !key && <form className="space-y-3" onSubmit={submit}>
-      {slot ? <>
-        <label className="block text-xs text-subtle">Начало · {zone}
-          <input required name="starts" type="datetime-local" className={input+' mt-1'} defaultValue={localTime(Date.now()+3600000)}/></label>
-        <select aria-label="Длительность" name="minutes" className={input} defaultValue="30">
-          {[15,30,45,60,90,120].map(v=><option key={v} value={v}>{v} мин</option>)}</select>
-        <p className="text-xs text-subtle">Ссылка резервирует это время. Первый гость, подтвердивший запись, займёт его. Напоминание обоим за 15 минут, если время ещё не прошло.</p>
-      </> : <>
+  const hasInbox=items?.some(incoming)
+  return <div className="flex flex-col gap-3">
+    {!key && <form className={'space-y-3 '+(hasInbox?'order-last border-t border-border pt-3':'')} onSubmit={submit}>
+      {slot ? <SlotFields/> : <>
         <input required maxLength={150} className={input} name="title" placeholder="Название общей задачи"/>
         <input required className={input} name="handle" pattern="@?[A-Za-z0-9_]{4,32}" placeholder="@username" autoCapitalize="none" spellCheck={false}/>
         <p className="text-xs text-subtle">Укажите тег участника. Он увидит название и ваш тег до принятия. Приглашение действует 7 дней.</p>
       </>}
       <button disabled={busy} className={primary}>{slot?'Создать ссылку':'Пригласить'}</button>
     </form>}
-    <p role="status" className="font-medium">{notice}</p>
+    {notice && <p role="status" className="font-medium">{notice}</p>}
     <div className="flex items-center justify-between gap-2">
-      <b>{slot?'Встречи по ссылке':'Общие задачи'}</b>
+      <b>{hasInbox?'Входящие приглашения':slot?'Встречи по ссылке':'Общие задачи'}</b>
       <button className={quiet} aria-label="Обновить" disabled={busy} onClick={()=>load().catch(()=>setNotice('Ошибка загрузки'))}><RefreshCw size={15}/></button>
     </div>
     {items && key && !items.some(r=>r.key===key) && <p>Ссылка недоступна. Проверьте аккаунт и срок приглашения.</p>}
@@ -166,24 +130,27 @@ function Shared({kind,view,onSlots}) {
 
 export default function Tools({module,view,onSlots,hidden=false}) {
   const calendar=module==='calendar'
-  const [pane,setPane]=useState(calendar&&view!=='meeting'&&view!=='calendar'? 'shared' :
-    view==='shared'||view?.startsWith('task_')?'shared':view==='reminders'||/^(alarm|habit)_/.test(view||'')?'alarm':'')
-  function toggle(id,label,Icon) {
-    return <button className={quiet+' border border-border'} aria-expanded={pane===id} onClick={()=>setPane(pane===id?'':id)}>
-      <Icon size={16} className="text-accent"/>{label}<ChevronDown size={14}/></button>
-  }
-  return <div className="mb-4 text-sm" hidden={hidden}>
-    <div className="flex flex-wrap gap-2">
-      {module!=='habits'&&toggle('shared',calendar?'Запись по ссылке':'Совместные',calendar?Link2:Users)}
-      {!calendar&&toggle('alarm','Напоминания',Bell)}
+  const [open,setOpen]=useState(calendar ? !['meeting','calendar'].includes(view) :
+    view==='shared'||view?.startsWith('task_'))
+  const [count,setCount]=useState(0)
+  useEffect(()=>{ if(count>0) setOpen(true) },[count])
+  const panel=useRef(null)
+  const [wide,setWide]=useState(false)
+  useEffect(()=>{
+    const board=panel.current?.closest('.task-board')
+    if (!board || calendar || !window.ResizeObserver) return
+    const resize=new ResizeObserver(([entry])=>setWide(entry.contentRect.width>=880 && !!panel.current?.closest('.task-columns')))
+    resize.observe(board)
+    return ()=>resize.disconnect()
+  },[])
+  const Icon=calendar?Link2:Users
+  return <div ref={panel} className="mb-4 text-sm min-w-0" hidden={hidden}>
+    {wide ? <h2 className="text-base font-semibold flex items-center gap-2 h-8"><Users size={18} className="text-accent"/>Совместные задачи</h2> :
+    <button className={quiet+' border border-border'} aria-expanded={!!open} onClick={()=>setOpen(!open)}>
+      <Icon size={16} className="text-accent"/>{calendar?'Запись по ссылке':'Совместные'}{count>0 && <span className="text-accent"> · Входящие ({count})</span>}<ChevronDown size={14}/>
+    </button>}
+    <div hidden={!open&&!wide} className="mt-3 p-4 bg-card rounded-xl border border-border">
+      <Shared onIncoming={setCount} kind={calendar?'slot':'task'} view={view} onSlots={onSlots}/>
     </div>
-    {module!=='habits' && <div hidden={pane!=='shared'} className="mt-3 p-4 bg-card rounded-xl border border-border">
-      <Shared kind={calendar?'slot':'task'} view={view} onSlots={onSlots}/>
-    </div>}
-    {pane==='alarm' && <div className="mt-3 p-4 bg-card rounded-xl border border-border space-y-4">
-      <p className="text-xs text-subtle">Доставка в личный чат после /start. Чтобы вернуть отключённые уведомления, отправьте /alerts.</p>
-      <AlarmForm type={module} view={view}/>
-      {view==='reminders'&&<AlarmForm type="habits"/>}
-    </div>}
   </div>
 }

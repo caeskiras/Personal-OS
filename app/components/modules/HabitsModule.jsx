@@ -46,7 +46,7 @@ function Toast({ msg, onClose }) {
 
 function LoadingSkeleton() {
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
       <div className="flex items-center gap-3 mb-6 animate-pulse">
         <div className="w-10 h-10 rounded-xl bg-muted" />
         <div>
@@ -66,7 +66,7 @@ function LoadingSkeleton() {
             ))}
           </div>
         </div>
-        <div className="w-full lg:w-72 lg:shrink-0 bg-surface border border-border rounded-xl p-4 animate-pulse">
+        <div className="w-full lg:w-72 xl:w-96 lg:shrink-0 bg-surface border border-border rounded-xl p-4 animate-pulse">
           <div className="w-20 h-3 bg-muted rounded mb-4" />
           <div className="grid grid-cols-7 gap-1">
             {Array.from({ length: 35 }).map((_, i) => (
@@ -515,7 +515,7 @@ function QuickAdd({ onAdd }) {
 
 // ─── main component ────────────────────────────────────────────────────────────
 
-export default function HabitsModule({Tools, launchView} = {}) {
+export default function HabitsModule() {
   const { userId } = useOS()
 
   const [habits,      setHabits]      = useState([])
@@ -676,7 +676,7 @@ export default function HabitsModule({Tools, launchView} = {}) {
   if (loading) return <LoadingSkeleton />
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto animate-fade-in">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto animate-fade-in">
       {toast && <Toast msg={toast} onClose={() => setToast(null)} />}
 
       {/* Header — full width */}
@@ -695,7 +695,6 @@ export default function HabitsModule({Tools, launchView} = {}) {
         </div>
       </div>
 
-      {Tools && <Tools module="habits" view={launchView} />}
       {/* Two-column layout: list (left) + calendar (right) */}
       <div className="flex gap-6 items-start flex-col lg:flex-row">
 

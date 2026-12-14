@@ -1,10 +1,10 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import EmptyState from '../EmptyState'
 import {
   ChevronDown, ChevronRight, ChevronLeft, Check, X, FileText,
-  AlertCircle, Plus, Repeat, List, CalendarDays,
+  Bell, AlertCircle, Plus, Repeat, List, CalendarDays,
 } from 'lucide-react'
 import { useOS } from '../../../lib/store'
 import { MODULE_ICONS } from '../../../lib/moduleIcons'
@@ -13,6 +13,7 @@ import { subtasksRepo } from '../../../lib/db/subtasks'
 import { projectsRepo, PROJECT_COLORS } from '../../../lib/db/projects'
 import { groupTasks, formatDueDate, isOverdue, calculateNextDueDate, getTodayStr } from '../../../lib/tasks-selectors'
 import DatePicker from './DatePicker'
+import DateTimeField from './DateTimeField'
 import Select from '../Select'
 import InlineSubtaskList from './InlineSubtaskList'
 import TagChips from './TagChips'
@@ -313,14 +314,69 @@ function ProjectSelect({ value, onChange, projects, onCreateProject }) {
 
 // ─── edit panel ───────────────────────────────────────────────────────────────
 
+const AlarmContext = createContext(null)
+const localMinute = time => {
+  const d = new Date(time)
+  return new Date(+d - d.getTimezoneOffset()*60000).toISOString().slice(0,16)
+}
+function alarmDraft(task) {
+  const ms=Date.parse(task.notify_at)
+  return { alarm:Number.isFinite(ms) && ms>Date.now() ? localMinute(ms) : null }
+}
+function alarmValue(fields) {
+  return fields.alarm && fields.status!=='done' ? new Date(fields.alarm).toISOString() : null
+}
+function AlarmField({fields,onChange,invalid}) {
+  const enabled=useContext(AlarmContext)
+  const active=fields.alarm!=null
+  function toggle() {
+    const due=fields.due_date && new Date(fields.due_date+'T09:00').getTime()
+    onChange({...fields,alarm:active ? null : localMinute(due>Date.now()?due:Date.now()+3600000)})
+  }
+  return <div data-alarm="" className="rounded-xl border border-border p-3 bg-surface">
+    <div className="flex items-center justify-between gap-2">
+      <span className="inline-flex items-center gap-2 text-sm"><Bell size={16} className="text-accent"/>Напомнить в Telegram</span>
+      <button type="button" role="switch" aria-label="Напомнить в Telegram" aria-checked={active}
+        onClick={toggle} className={'p-1 flex shrink-0 rounded-full w-11 '+(active?'bg-accent justify-end':'bg-muted justify-start')}>
+        <span className="rounded-full bg-white w-4 h-4"/>
+      </button>
+    </div>
+    {active && <div className="mt-3 flex items-center flex-wrap gap-2">
+      <DateTimeField value={fields.alarm} onChange={alarm=>onChange({...fields,alarm})}/>
+      <span className="text-xs text-text-3">{Intl.DateTimeFormat().resolvedOptions().timeZone}</span>
+    </div>}
+    {invalid && <p role="alert" className="text-xs text-danger mt-2">Укажите дату и время в будущем.</p>}
+    {!enabled && <p className="text-xs text-text-3 mt-2">Доставка отключена в настройках уведомлений.</p>}
+  </div>
+}
+
 function EditPanel({
-  fields, onChange, onSave, onCancel, onDelete,
+  alarmOnly = false, fields, onChange, onSave, onCancel, onDelete,
   confirmDelete, onConfirmDelete, onCancelDelete,
   subtasks, onToggleSubtask, onRemoveSubtask, onAddSubtask,
   projects, onCreateProject,
   readOnly = false, onReturnToActive,
   isCreate = false,           // true → create-mode: standalone card, "Создать", no delete
 }) {
+  const alarms = useContext(AlarmContext)
+  const invalid = alarms !== null && fields.status !== 'done' && fields.alarm!=null && !(Date.parse(fields.alarm)>Date.now())
+  const submit = () => {
+    if (fields.status !== 'done' && fields.alarm!=null && !(Date.parse(fields.alarm)>Date.now())) {
+      onChange({...fields})
+      return
+    }
+    onSave()
+  }
+  if (alarmOnly && !readOnly) {
+    return <div className="p-3 sm:p-4 bg-bg border-t border-border animate-slide-up space-y-3">
+      <AlarmField fields={fields} onChange={onChange} invalid={invalid}/>
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={submit} disabled={invalid}
+          className="bg-accent text-white font-medium px-4 py-2 rounded-lg text-sm disabled:opacity-50">Сохранить</button>
+        <button type="button" onClick={onCancel} className="px-4 py-2 text-sm text-text-3">Отмена</button>
+      </div>
+    </div>
+  }
   // ── Read-only view for done tasks ─────────────────────────────────────────
   if (readOnly) {
     return (
@@ -344,7 +400,7 @@ function EditPanel({
             <InlineSubtaskList subtasks={subtasks} onToggle={() => {}} disabled />
           </div>
         )}
-        <div className="flex items-center justify-between pt-1">
+        <div className="flex items-center flex-wrap gap-2 justify-between pt-1">
           <div className="flex gap-2">
             <button
               type="button"
@@ -383,11 +439,11 @@ function EditPanel({
 
       {/* Title */}
       <input
-        autoFocus
+        autoFocus={isCreate}
         type="text"
         value={fields.title}
         onChange={e => onChange({ ...fields, title: e.target.value })}
-        onKeyDown={e => { if (e.key === 'Enter') onSave(); if (e.key === 'Escape') onCancel() }}
+        onKeyDown={e => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') onCancel() }}
         className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-text outline-none focus:border-accent/60 transition-colors"
         placeholder="Название задачи"
       />
@@ -400,6 +456,8 @@ function EditPanel({
         className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-text outline-none focus:border-accent/60 transition-colors resize-none placeholder:text-subtle"
         placeholder="Описание (необязательно)"
       />
+
+      {alarms !== null && fields.status!=='done' && <AlarmField fields={fields} onChange={onChange} invalid={invalid}/>}
 
       {/* Row: status + priority + date + recurrence */}
       <div className="flex flex-wrap gap-3">
@@ -472,12 +530,12 @@ function EditPanel({
       />
 
       {/* Actions */}
-      <div className="flex items-center justify-between pt-1">
+      <div className="flex items-center flex-wrap gap-2 justify-between pt-1">
         <div className="flex gap-2">
           <button
             type="button"
-            onClick={onSave}
-            disabled={!fields.title.trim()}
+            onClick={submit}
+            disabled={!fields.title.trim() || invalid}
             className="px-4 py-1.5 bg-accent hover:bg-accent-light disabled:bg-muted disabled:cursor-not-allowed text-white text-sm rounded-lg font-medium transition-colors"
           >
             {isCreate ? 'Создать' : 'Сохранить'}
@@ -583,7 +641,7 @@ function QuickAdd({ onAdd, projects, onCreateProject, inputRef }) {
 
 function TaskCard({
   task, subtasks, project, isFirst, isDone,
-  isEditing, editFields, onEditFieldsChange,
+  isEditing, alarmOnly, onAlarm, editFields, onEditFieldsChange,
   editConfirmDelete, cardConfirmDelete,
   subtasksExpanded, onToggleSubtasksExpand,
   onToggle, onStartEdit, onCancelEdit, onSaveEdit,
@@ -592,6 +650,9 @@ function TaskCard({
   onToggleSubtask, onRemoveSubtask, onAddSubtask,
   projects, onCreateProject,
 }) {
+  const alarms = useContext(AlarmContext)
+  const scheduled = Date.parse(task.notify_at)>Date.now()
+  const at = scheduled ? new Date(task.notify_at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : ''
   const dueFmt      = formatDueDate(task.due_date)
   const overdue     = isOverdue(task.due_date) && !isDone
   const subTotal    = subtasks?.length || 0
@@ -604,10 +665,10 @@ function TaskCard({
     : (project || visibleTags.length > 0 || subTotal > 0 || (task.recurrence && task.recurrence !== 'none'))
 
   return (
-    <div className={`${!isFirst ? 'border-t border-border' : ''}`}>
+    <div data-task={task.id} className={`${!isFirst ? 'border-t border-border' : ''}`}>
 
       {/* ── Row 1: main ── */}
-      <div className="flex items-center gap-3 px-4 py-3 group">
+      <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2.5 group">
         {/* Checkbox */}
         <button
           type="button"
@@ -623,7 +684,7 @@ function TaskCard({
         <button
           type="button"
           onClick={onStartEdit}
-          className={`flex-1 text-left text-sm truncate transition-colors ${
+          className={`flex-1 text-left text-sm min-w-0 break-words [overflow-wrap:anywhere] transition-colors ${
             isDone ? 'line-through text-subtle' : 'text-text hover:text-text/80'
           }`}
         >
@@ -639,6 +700,17 @@ function TaskCard({
           <PriorityDot priority={task.priority} />
         </div>
 
+        {!isDone && alarms !== null && <button type="button" aria-label={'Напоминание · '+task.title}
+          className={'flex items-center justify-center gap-1 shrink-0 min-w-9 min-h-9 rounded-lg hover:bg-accent/10 '+(scheduled && alarms?'text-accent bg-accent/10':'text-text-3')}
+          title={at || 'Настроить напоминание'}
+          onClick={()=>{
+            if (!isEditing) onAlarm()
+            requestAnimationFrame(()=>document.querySelector('[data-task] [data-alarm]')?.scrollIntoView({block:'nearest',behavior:'smooth'}))
+          }}>
+          <Bell size={16} fill={scheduled && alarms?'currentColor':'none'}/>
+          {scheduled && <span className="hidden sm:inline text-xs pr-2">{at}</span>}
+        </button>}
+
         {/* Delete: X on hover → inline confirm */}
         {cardConfirmDelete ? (
           <div className="flex items-center gap-1.5 text-xs shrink-0 animate-fade-in">
@@ -650,13 +722,14 @@ function TaskCard({
           <button
             type="button"
             onClick={onCardConfirmDelete}
-            className="opacity-0 group-hover:opacity-100 text-subtle hover:text-danger transition-all p-1 rounded"
+            aria-label="Удалить задачу" className="hidden sm:block opacity-0 focus:opacity-100 group-hover:opacity-100 text-subtle hover:text-danger transition-all p-1 rounded"
           >
             <X className="w-3.5 h-3.5" />
           </button>
         )}
       </div>
 
+      {!isDone && alarms !== null && scheduled && <p className="sm:hidden text-xs text-accent pl-10 pb-2">{at}</p>}
       {/* ── Row 2: tags / project / subtasks / recurrence ── */}
       {hasRow2 && (
         <div className="flex items-center gap-2 px-4 pb-2.5 flex-wrap">
@@ -701,6 +774,7 @@ function TaskCard({
       {/* ── Edit panel (read-only for done tasks) ── */}
       {isEditing && (
         <EditPanel
+          alarmOnly={alarmOnly}
           fields={editFields}
           onChange={onEditFieldsChange}
           onSave={onSaveEdit}
@@ -737,7 +811,7 @@ function SkeletonCard({ last }) {
 
 function LoadingSkeleton() {
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-2xl mx-auto">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
       <div className="flex items-center gap-3 mb-6 animate-pulse">
         <div className="w-10 h-10 rounded-xl bg-muted" />
         <div><div className="w-20 h-5 bg-muted rounded mb-1" /><div className="w-28 h-3 bg-muted rounded" /></div>
@@ -998,7 +1072,7 @@ function TasksCalendar({
 
 const EMPTY_EDIT = { title: '', description: '', status: 'todo', priority: 'medium', due_date: '', tags: [], project_id: null, recurrence: 'none' }
 
-export default function TasksModule({Tools, launchView} = {}) {
+export default function TasksModule({Tools, launchView, taskAlerts} = {}) {
   const { userId } = useOS()
   const inputRef   = useRef(null)
 
@@ -1010,6 +1084,7 @@ export default function TasksModule({Tools, launchView} = {}) {
   const [toast,          setToast]          = useState(null)
 
   // ── edit state ──
+  const [alarmOnly,setAlarmOnly] = useState(false)
   const [editingId,         setEditingId]         = useState(null)
   const [editFields,        setEditFields]         = useState(EMPTY_EDIT)
   const [editConfirmDelete, setEditConfirmDelete]  = useState(false)
@@ -1042,6 +1117,13 @@ export default function TasksModule({Tools, launchView} = {}) {
       projectsRepo.list(userId),
     ]).then(([taskList, subList, projList]) => {
       setTasks(taskList)
+      if (launchView?.startsWith('alarm_')) {
+        const target = taskList.find(t=>t.id===launchView.slice(6))
+        if (target) {
+          startEdit(target)
+          setCollapsed(new Set())
+        } else showToast('Задача больше недоступна')
+      }
       const byTask = {}
       subList.forEach(s => {
         if (!byTask[s.task_id]) byTask[s.task_id] = []
@@ -1067,6 +1149,11 @@ export default function TasksModule({Tools, launchView} = {}) {
     return () => clearTimeout(t)
   }, [toast])
 
+  useEffect(()=>{
+    if (loading || !launchView?.startsWith('alarm_')) return
+    const target=Array.from(document.querySelectorAll('[data-task]')).find(el=>el.dataset.task===launchView.slice(6))
+    target?.scrollIntoView({block:'start'})
+  },[loading,launchView])
   const showToast = (msg) => setToast(msg)
 
   // ── derived ──────────────────────────────────────────────────────────────────
@@ -1111,6 +1198,7 @@ export default function TasksModule({Tools, launchView} = {}) {
 
     const status = fields.status || 'todo'
     const optimistic = {
+      ...(Tools && {notify_at:alarmValue(fields)}),
       id:           `tmp-${Date.now()}`,
       title,
       text:         title,
@@ -1138,6 +1226,7 @@ export default function TasksModule({Tools, launchView} = {}) {
 
     try {
       const saved = await tasksRepo.create(userId, {
+        ...(Tools && {notify_at:alarmValue(fields)}),
         title,
         status,
         priority:    fields.priority    || 'medium',
@@ -1206,11 +1295,13 @@ export default function TasksModule({Tools, launchView} = {}) {
     }
   }, [tasks, userId, subtasksByTask])
 
-  const startEdit = (task) => {
+  const startEdit = (task, onlyAlarm=false) => {
+    setAlarmOnly(onlyAlarm)
     setEditingId(task.id)
     setEditConfirmDelete(false)
     setConfirmDeleteId(null)
     setEditFields({
+      ...alarmDraft(task),
       title:       task.title || '',
       description: task.description || '',
       status:      task.status || 'todo',
@@ -1225,7 +1316,7 @@ export default function TasksModule({Tools, launchView} = {}) {
   const saveEdit = useCallback(async () => {
     const original = tasks.find(t => t.id === editingId)
     if (!original || !editFields.title.trim()) return
-    const updates = {
+    const updates = alarmOnly ? {notify_at:alarmValue(editFields)} : {
       title:       editFields.title.trim(),
       description: editFields.description,
       status:      editFields.status,
@@ -1234,11 +1325,12 @@ export default function TasksModule({Tools, launchView} = {}) {
       tags:        editFields.tags || [],
       project_id:  editFields.project_id || null,
       recurrence:  editFields.recurrence || 'none',
+      ...(Tools && {notify_at:alarmValue(editFields)}),
       completed_at: editFields.status === 'done'
         ? (original.completed_at || new Date().toISOString()) : null,
     }
     setTasks(prev => prev.map(t => t.id === editingId
-      ? { ...t, ...updates, done: updates.status === 'done', text: updates.title }
+      ? { ...t, ...updates, done: editFields.status === 'done', text: alarmOnly ? t.text : updates.title }
       : t))
     setEditingId(null)
     try {
@@ -1247,7 +1339,7 @@ export default function TasksModule({Tools, launchView} = {}) {
       setTasks(prev => prev.map(t => t.id === editingId ? original : t))
       showToast('Не удалось сохранить'); console.error(e.message)
     }
-  }, [tasks, editingId, editFields])
+  }, [tasks, editingId, editFields, alarmOnly, Tools])
 
   const remove = useCallback(async (id) => {
     const original = tasks.find(t => t.id === id)
@@ -1333,6 +1425,7 @@ export default function TasksModule({Tools, launchView} = {}) {
     setCalEditingId(task.id)
     setCalConfirmDel(false)
     setCalEditFields({
+      ...alarmDraft(task),
       title: task.title || '', description: task.description || '',
       status: task.status || 'todo', priority: task.priority || 'medium',
       due_date: task.due_date || '', tags: task.tags || [],
@@ -1348,6 +1441,7 @@ export default function TasksModule({Tools, launchView} = {}) {
       status: calEditFields.status, priority: calEditFields.priority,
       due_date: calEditFields.due_date || null, tags: calEditFields.tags || [],
       project_id: calEditFields.project_id || null, recurrence: calEditFields.recurrence || 'none',
+      ...(Tools && {notify_at:alarmValue(calEditFields)}),
       completed_at: calEditFields.status === 'done'
         ? (original.completed_at || new Date().toISOString()) : null,
     }
@@ -1397,7 +1491,8 @@ export default function TasksModule({Tools, launchView} = {}) {
   if (loading) return <LoadingSkeleton />
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-2xl mx-auto animate-fade-in">
+    <AlarmContext.Provider value={Tools ? taskAlerts !== false : null}>
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto animate-fade-in task-board">
       {toast && <Toast msg={toast} onClose={() => setToast(null)} />}
 
       {/* Header */}
@@ -1412,7 +1507,9 @@ export default function TasksModule({Tools, launchView} = {}) {
         </div>
       </div>
 
+      <div className={Tools && view==='list' ? 'task-columns' : ''}>
       {Tools && <Tools module="tasks" view={launchView} />}
+      <div className="min-w-0">
       {/* View switcher */}
       <div className="flex items-center gap-1 mb-4 bg-surface border border-border rounded-lg p-0.5 w-fit">
         <button
@@ -1524,6 +1621,8 @@ export default function TasksModule({Tools, launchView} = {}) {
                         isFirst={i === 0}
                         isDone={section.key === 'done'}
                         isEditing={editingId === task.id}
+                        alarmOnly={alarmOnly}
+                        onAlarm={()=>startEdit(task,true)}
                         editFields={editFields}
                         onEditFieldsChange={setEditFields}
                         editConfirmDelete={editConfirmDelete}
@@ -1532,7 +1631,7 @@ export default function TasksModule({Tools, launchView} = {}) {
                         onToggleSubtasksExpand={() => toggleSubtaskExpand(task.id)}
                         onToggle={() => toggleComplete(task)}
                         onStartEdit={() => {
-                          if (editingId === task.id) { setEditingId(null); return }
+                          if (editingId === task.id) { if (alarmOnly) setAlarmOnly(false); else setEditingId(null); return }
                           setConfirmDeleteId(null)
                           startEdit(task)
                         }}
@@ -1558,6 +1657,9 @@ export default function TasksModule({Tools, launchView} = {}) {
         </div>
         )}
       </>}
+      </div>
+      </div>
     </div>
+    </AlarmContext.Provider>
   )
 }

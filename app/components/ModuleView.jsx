@@ -30,7 +30,7 @@ const MODULE_COMPONENTS = {
   goals:     GoalsModule,
 }
 
-export default function ModuleView({ moduleId, launchView, notifications, Tools }) {
+export default function ModuleView({ taskAlerts, moduleId, launchView, notifications, Tools }) {
   const { activeModules, addModule } = useOS()
   const router = useRouter()
   const mod = getModuleById(moduleId)
@@ -72,5 +72,5 @@ export default function ModuleView({ moduleId, launchView, notifications, Tools 
   }
 
   const Component = MODULE_COMPONENTS[moduleId] || GenericModule
-  return <Component Tools={Tools} module={mod} launchView={launchView} notifications={notifications} />
+  return <Component taskAlerts={taskAlerts} Tools={Tools} module={mod} launchView={launchView} notifications={notifications} />
 }

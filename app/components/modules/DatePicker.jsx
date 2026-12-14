@@ -25,6 +25,10 @@ const MONTHS     = ['Январь','Февраль','Март','Апрель','�
 const MONTHS_SH  = ['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек']
 const WEEKDAYS   = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс']
 
+function dayKey(date) {
+  return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')
+}
+
 function getViewingFromValue(value) {
   if (value) {
     const d = new Date(value + 'T00:00:00')
@@ -34,7 +38,7 @@ function getViewingFromValue(value) {
   return { year: n.getFullYear(), month: n.getMonth() }
 }
 
-export default function DatePicker({ value, onChange, placeholder = 'Дата', compact = false, noOverdue = false }) {
+export default function DatePicker({ value, onChange, placeholder = 'Дата', compact = false, noOverdue = false, inline = false, min }) {
   const [open,       setOpen]       = useState(false)
   const [alignRight, setAlignRight] = useState(false)
   const [viewing,    setViewing]    = useState(() => getViewingFromValue(value))
@@ -61,7 +65,9 @@ export default function DatePicker({ value, onChange, placeholder = 'Дата', 
   }, [open])
 
   const todayStr    = getTodayStr()
-  const tomorrowStr = new Date(new Date(todayStr + 'T00:00:00').getTime() + 86400000).toISOString().split('T')[0]
+  const tomorrow = new Date(todayStr+'T12:00:00')
+  tomorrow.setDate(tomorrow.getDate()+1)
+  const tomorrowStr = dayKey(tomorrow)
 
   const prevMonth = () => setViewing(v => {
     const m = v.month === 0 ? 11 : v.month - 1
@@ -100,7 +106,7 @@ export default function DatePicker({ value, onChange, placeholder = 'Дата', 
 
   return (
     <div className="relative" ref={containerRef}>
-      <button
+      {!inline && <button
         type="button"
         onClick={() => {
           if (!open && containerRef.current) {
@@ -128,17 +134,17 @@ export default function DatePicker({ value, onChange, placeholder = 'Дата', 
             <X className="w-2.5 h-2.5" />
           </span>
         )}
-      </button>
+      </button>}
 
-      {open && (
-        <div className={`absolute z-50 top-full mt-1 w-60 bg-surface border border-border rounded-xl shadow-2xl p-3 animate-slide-up ${alignRight ? 'right-0' : 'left-0'}`}>
+      {(inline || open) && (
+        <div className={inline ? "rounded-xl bg-bg border border-border p-2" : `absolute z-50 top-full mt-1 w-60 bg-surface border border-border rounded-xl shadow-2xl p-3 animate-slide-up ${alignRight ? 'right-0' : 'left-0'}`}>
 
           {/* ── Day mode ─────────────────────────────────────────────────────── */}
           {mode === 'day' && (
             <>
               {/* Quick buttons */}
               <div className="flex gap-1.5 mb-3">
-                <button
+                <button type="button"
                   onClick={() => pick(todayStr)}
                   className={`flex-1 py-1 text-xs rounded-lg transition-colors font-medium ${
                     value === todayStr ? 'bg-accent text-white' : 'bg-muted/50 hover:bg-muted text-text'
@@ -146,7 +152,7 @@ export default function DatePicker({ value, onChange, placeholder = 'Дата', 
                 >
                   Сегодня
                 </button>
-                <button
+                <button type="button"
                   onClick={() => pick(tomorrowStr)}
                   className={`flex-1 py-1 text-xs rounded-lg transition-colors font-medium ${
                     value === tomorrowStr ? 'bg-accent text-white' : 'bg-muted/50 hover:bg-muted text-text'
@@ -154,8 +160,8 @@ export default function DatePicker({ value, onChange, placeholder = 'Дата', 
                 >
                   Завтра
                 </button>
-                {value && (
-                  <button
+                {!inline && value && (
+                  <button type="button"
                     onClick={() => pick(null)}
                     className="flex-1 py-1 text-xs rounded-lg bg-muted/50 hover:bg-danger/20 text-subtle hover:text-danger transition-colors font-medium"
                   >
@@ -166,16 +172,16 @@ export default function DatePicker({ value, onChange, placeholder = 'Дата', 
 
               {/* Month nav — tap month/year label to switch mode */}
               <div className="flex items-center justify-between mb-2">
-                <button onClick={prevMonth} className="p-1 text-subtle hover:text-text transition-colors rounded">
+                <button type="button" onClick={prevMonth} className="p-1 text-subtle hover:text-text transition-colors rounded">
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
-                <button
+                <button type="button"
                   onClick={() => setMode('month')}
                   className="text-xs font-semibold text-text hover:text-accent transition-colors px-1"
                 >
                   {MONTHS[viewing.month]} {viewing.year}
                 </button>
-                <button onClick={nextMonth} className="p-1 text-subtle hover:text-text transition-colors rounded">
+                <button type="button" onClick={nextMonth} className="p-1 text-subtle hover:text-text transition-colors rounded">
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -191,16 +197,16 @@ export default function DatePicker({ value, onChange, placeholder = 'Дата', 
               <div className="grid grid-cols-7 gap-0.5">
                 {getDays().map((date, i) => {
                   if (!date) return <div key={`e${i}`} />
-                  const ds = date.toISOString().split('T')[0]
+                  const ds = dayKey(date)
                   const isSelected = ds === value
                   const isToday    = ds === todayStr
                   const now = new Date(todayStr + 'T00:00:00')
                   const isPast     = date < now && !isToday
                   return (
-                    <button
-                      key={ds}
+                    <button type="button"
+                      key={ds} disabled={!!min && ds<min} aria-label={ds} aria-pressed={isSelected}
                       onClick={() => pick(ds)}
-                      className={`h-7 w-full rounded-lg text-[11px] font-medium transition-colors select-none ${
+                      className={`${inline ? "h-9" : "h-7"} w-full rounded-lg text-[11px] font-medium transition-colors select-none ${
                         isSelected
                           ? 'bg-accent text-white'
                           : isToday
@@ -222,22 +228,22 @@ export default function DatePicker({ value, onChange, placeholder = 'Дата', 
           {mode === 'month' && (
             <>
               <div className="flex items-center justify-between mb-3">
-                <button onClick={() => setViewing(v => ({ ...v, year: v.year - 1 }))} className="p-1 text-subtle hover:text-text transition-colors rounded">
+                <button type="button" onClick={() => setViewing(v => ({ ...v, year: v.year - 1 }))} className="p-1 text-subtle hover:text-text transition-colors rounded">
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
-                <button
+                <button type="button"
                   onClick={() => setMode('year')}
                   className="text-xs font-semibold text-text hover:text-accent transition-colors px-1"
                 >
                   {viewing.year}
                 </button>
-                <button onClick={() => setViewing(v => ({ ...v, year: v.year + 1 }))} className="p-1 text-subtle hover:text-text transition-colors rounded">
+                <button type="button" onClick={() => setViewing(v => ({ ...v, year: v.year + 1 }))} className="p-1 text-subtle hover:text-text transition-colors rounded">
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
               </div>
               <div className="grid grid-cols-3 gap-1">
                 {MONTHS_SH.map((m, i) => (
-                  <button
+                  <button type="button"
                     key={i}
                     onClick={() => { setViewing(v => ({ ...v, month: i })); setMode('day') }}
                     className={`py-1.5 text-xs rounded-lg transition-colors font-medium ${
@@ -250,7 +256,7 @@ export default function DatePicker({ value, onChange, placeholder = 'Дата', 
                   </button>
                 ))}
               </div>
-              <button
+              <button type="button"
                 onClick={() => setMode('day')}
                 className="mt-3 w-full text-xs text-subtle hover:text-text transition-colors py-1"
               >
@@ -263,17 +269,17 @@ export default function DatePicker({ value, onChange, placeholder = 'Дата', 
           {mode === 'year' && (
             <>
               <div className="flex items-center justify-between mb-3">
-                <button onClick={() => setViewing(v => ({ ...v, year: v.year - 12 }))} className="p-1 text-subtle hover:text-text transition-colors rounded">
+                <button type="button" onClick={() => setViewing(v => ({ ...v, year: v.year - 12 }))} className="p-1 text-subtle hover:text-text transition-colors rounded">
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
                 <span className="text-xs font-semibold text-text">Год</span>
-                <button onClick={() => setViewing(v => ({ ...v, year: v.year + 12 }))} className="p-1 text-subtle hover:text-text transition-colors rounded">
+                <button type="button" onClick={() => setViewing(v => ({ ...v, year: v.year + 12 }))} className="p-1 text-subtle hover:text-text transition-colors rounded">
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
               </div>
               <div className="grid grid-cols-3 gap-1">
                 {getYears().map(y => (
-                  <button
+                  <button type="button"
                     key={y}
                     onClick={() => { setViewing(v => ({ ...v, year: y })); setMode('month') }}
                     className={`py-1.5 text-xs rounded-lg transition-colors font-medium ${
@@ -286,7 +292,7 @@ export default function DatePicker({ value, onChange, placeholder = 'Дата', 
                   </button>
                 ))}
               </div>
-              <button
+              <button type="button"
                 onClick={() => setMode('month')}
                 className="mt-3 w-full text-xs text-subtle hover:text-text transition-colors py-1"
               >

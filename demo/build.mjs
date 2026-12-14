@@ -32,7 +32,7 @@ const { outputFiles, metafile } = await build({
 
 const source = await readFile('app/globals.css', 'utf8')
 const { css } = await postcss([tailwind({
-  ...config, content: [...config.content, mini ? './mini/app.jsx' : './demo/preview.jsx'],
+  ...config, content: [...config.content, mini ? './mini/**/*.{js,jsx}' : './demo/preview.jsx'],
 })]).process(source.replace(/^@import .*$/m, ''), { from: undefined })
 
 // Keep attribution inside the single-file download even when used offline.

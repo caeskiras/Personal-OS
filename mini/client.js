@@ -7,7 +7,7 @@ import { isTelegramLaunch } from '../lib/telegram.mjs'
 const params = new URLSearchParams(location.hash.slice(1))
 export const launchView = new URLSearchParams(location.search).get('view') || params.get('tgWebAppStartParam')
 export const initialPath = launchView?.startsWith('habit_') ? '/modules/habits' : launchView?.startsWith('alarm_') ? '/modules/tasks'
-  : ['shared','reminders'].includes(launchView) || launchView?.startsWith('task_') ? '/modules/tasks'
+  : launchView === 'reminders' ? '/settings' : launchView === 'shared' || launchView?.startsWith('task_') ? '/modules/tasks'
   : ['meetings','meeting','link'].includes(launchView) || launchView?.startsWith('book_') ? '/modules/calendar'
   : ALL_MODULES.some(m => m.id === launchView) ? '/modules/' + launchView
   : ['analytics','settings','modules'].includes(launchView) ? '/' + launchView : '/home'

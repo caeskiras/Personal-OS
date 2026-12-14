@@ -11,7 +11,9 @@ export function remote(initData, endpoint) {
       const response = await fetch(endpoint, {
         method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error',
         signal: controller.signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...fields, session, action, initData: action === 'login' ? initData : undefined }),
+        body: JSON.stringify({ ...fields, session, action,
+          zone: ['login','save'].includes(action) ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined,
+          initData: action === 'login' ? initData : undefined }),
       })
       if (!response.ok) throw Object.assign(Error('sync'), { status: response.status })
       const data = await response.json()

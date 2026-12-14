@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { ChevronLeft, ChevronRight, AlertCircle, X, Plus, Copy, Check, Loader2, Link2, Users, Calendar, Settings, Trash2 } from 'lucide-react'
 import Select from '../Select'
+import DateTimeField, { DurationField } from './DateTimeField'
 import { useRouter } from 'next/navigation'
 import { useOS }                from '../../../lib/store'
 import { MODULE_ICONS }         from '../../../lib/moduleIcons'
@@ -552,7 +553,7 @@ function MeetingsTab({ slots, userId, meetings, setMeetings, showToast, createNo
   }
 
   return (
-    <div className="max-w-2xl">
+    <div className="min-w-0 w-full">
       <div className="flex items-center justify-between mb-5">
         <h2 className="text-base font-semibold text-text">Встречи</h2>
         <button
@@ -588,32 +589,11 @@ function MeetingsTab({ slots, userId, meetings, setMeetings, showToast, createNo
               value={mTG} onChange={e => setMTG(e.target.value)} placeholder="@username"
               className="w-full bg-bg border border-border-2 rounded-lg px-3 py-2 text-sm text-text outline-none focus:border-accent transition-colors" />
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            <div className="col-span-2 sm:col-span-1 min-w-0">
-              <label htmlFor="meeting-date" className="block text-xs text-subtle mb-1">Дата</label>
-              <input id="meeting-date" type="date" required min={getTodayStr()} value={mDate} onChange={e => setMDate(e.target.value)}
-                className="w-full bg-bg border border-border-2 rounded-lg px-3 py-2 text-sm text-text outline-none focus:border-accent transition-colors" />
-            </div>
-            <div>
-              <label className="block text-xs text-subtle mb-1">Время</label>
-              <Select
-                value={mTime}
-                onChange={v => setMTime(v)}
-                options={TIME_OPTIONS}
-                placeholder="Время"
-                compact
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-subtle mb-1">Длительность</label>
-              <Select
-                value={mDur}
-                onChange={v => setMDur(Number(v))}
-                options={[15,30,45,60,90,120].map(d => ({ value: d, label: `${d} мин` }))}
-                compact
-              />
-            </div>
-          </div>
+          <DateTimeField value={mDate+'T'+mTime} onChange={next=>{
+            const [day,clock]=next.split('T')
+            setMDate(day);setMTime(clock)
+          }}/>
+          <DurationField value={mDur} onChange={setMDur}/>
           <p className="text-xs text-subtle">Время на устройстве · {Intl.DateTimeFormat().resolvedOptions().timeZone}</p>
           {notifications && <fieldset className="space-y-2 bg-bg rounded-lg p-3">
             <legend className="text-sm font-semibold">Напоминание в Telegram</legend>
@@ -1128,7 +1108,7 @@ export default function CalendarModule({ launchView, notifications, Tools } = {}
   if (loading) return <LoadingSkeleton />
 
   return (
-    <div className="p-4 sm:p-6 max-w-5xl mx-auto animate-fade-in">
+    <div className="p-4 sm:p-6 max-w-7xl mx-auto animate-fade-in task-board">
       {toast && <Toast msg={toast} onClose={() => setToast(null)} />}
 
       {/* Module header */}
@@ -1164,6 +1144,7 @@ export default function CalendarModule({ launchView, notifications, Tools } = {}
         ))}
       </div>
 
+      <div className={tab==='meetings' && Tools ? 'meeting-columns' : ''}>
       {Tools && <Tools module="calendar" view={launchView} hidden={tab!=='meetings'} onSlots={setSlots} />}
       {/* Tab: Calendar */}
       {tab === 'calendar' && (
@@ -1220,6 +1201,7 @@ export default function CalendarModule({ launchView, notifications, Tools } = {}
         />
       )}
 
+      </div>
       {/* Tab: Booking link settings */}
       {tab === 'booking' && (
         <BookingLinkTab

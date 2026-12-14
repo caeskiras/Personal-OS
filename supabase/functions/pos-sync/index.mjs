@@ -60,7 +60,7 @@ export async function access(sql, id, { action, revision, workspace }) {
 }
 
 // All database settings below are transaction-local, including on pooled connections.
-export function reminders(workspace, now = Date.now()) {
+export function reminders(workspace, now = Date.now(), zone) {
   const schedule = new Map()
   for (const meeting of Array.isArray(workspace.meetings) ? workspace.meetings : []) {
     if (meeting?.status !== 'confirmed' || ![5,15,30,60].includes(meeting.notify_minutes) ||
@@ -71,30 +71,46 @@ export function reminders(workspace, now = Date.now()) {
       due: new Date(starts - meeting.notify_minutes * 60000).toISOString() })
   }
   const valid = row => typeof row?.id==='string' && /^[a-z0-9-]{1,80}$/i.test(row.id)
-  for (const task of Array.isArray(workspace.tasks) ? workspace.tasks : []) {
+  for (const task of workspace.reminder_settings?.tasks !== false && Array.isArray(workspace.tasks) ? workspace.tasks : []) {
     const due = Date.parse(task?.notify_at)
     if (!valid(task) || task.status==='done' || !Number.isFinite(due) || due<=now) continue
     schedule.set('task:'+task.id,{id:'task:'+task.id,due:new Date(due).toISOString(),starts:new Date(due+3600000).toISOString()})
   }
-  const done = Array.isArray(workspace.habit_completions) ? workspace.habit_completions : []
-  for (const habit of Array.isArray(workspace.habits) ? workspace.habits : []) {
-    const time = habit?.notify_time, zone = habit?.notify_zone
-    if (schedule.size>100) break
-    if (!valid(habit) || typeof time!=='string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) ||
-        typeof zone!=='string' || !/^[A-Za-z0-9_+/-]{1,64}$/.test(zone)) continue
-    let today
-    try { today = new Intl.DateTimeFormat('sv-SE',{timeZone:zone}).format(now) } catch { continue }
-    const days = [1,2,3,4,5,6,7].filter(n=>habit.schedule!=='custom' || habit.schedule_days?.includes?.(n))
-    if (!days.length) continue
-    const skip = done.filter(r=>r?.habit_id===habit.id && r.date===today).map(()=>today).slice(0,1)
-    schedule.set('habit:'+habit.id,{id:'habit:'+habit.id,rule:{time,zone,days,skip}})
-  }
-  return [...schedule.values()]
+  return [...schedule.values(), ...habitReminders(workspace, now, zone)]
 }
 
-async function syncReminders(db, id, schedule) {
+// Two consolidated dispatches, independent of how many habits are scheduled.
+// Only weekday numbers and a completed date are visible to the bot worker.
+function habitReminders(workspace, now, zone) {
+  if (workspace?.reminder_settings?.habits === false || !Array.isArray(workspace?.habits) ||
+      workspace.user_modules?.some?.(m=>m?.module_id==='habits' && m.is_active===false)) return []
+  if (typeof zone!=='string' || !/^[A-Za-z0-9_+/-]{1,64}$/.test(zone)) zone='UTC'
+  let today
+  try { today = new Intl.DateTimeFormat('sv-SE',{timeZone:zone}).format(now) }
+  catch { zone='UTC'; today=new Date(now).toISOString().slice(0,10) }
+  const weekday = new Date(today+'T00:00:00Z').getUTCDay() || 7
+  const completions = Array.isArray(workspace.habit_completions) ? workspace.habit_completions : []
+  const finished = new Set(completions.filter(r=>r?.date===today).map(r=>r.habit_id))
+  const days = new Set()
+  let pending = false
+  for (const habit of workspace.habits) {
+    if (typeof habit?.id!=='string' || !habit.id) continue
+    for (let day=1;day<=7;day++) {
+      if (habit.schedule==='custom' && !(Array.isArray(habit.schedule_days) && habit.schedule_days.includes(day))) continue
+      days.add(day)
+      if (day===weekday && !finished.has(habit.id)) pending=true
+    }
+  }
+  if (!days.size) return []
+  const skip = days.has(weekday) && !pending ? [today] : []
+  return ['12:00','18:00'].map(time=>({id:'habit:daily-'+time.slice(0,2),
+    rule:{time,zone,days:[...days].sort(),skip}}))
+}
+
+async function syncReminders(db, id, schedule, habitsOnly=false) {
   const rows = db.json(schedule)
   await db`delete from personal_os_mini.reminders where telegram_id=${id}
+    and (not ${habitsOnly}::boolean or meeting_id like 'habit:%')
     and meeting_id not like 'slot:%' and meeting_id not like 'event:%'
     and meeting_id not in (select item->>'id' from jsonb_array_elements(${rows}::jsonb) item)`
   if (!schedule.length) return
@@ -103,9 +119,10 @@ async function syncReminders(db, id, schedule) {
       from jsonb_to_recordset(${rows}::jsonb) as m(id text,starts timestamptz,due timestamptz,rule jsonb)
       cross join lateral (select case when m.rule is not null then personal_os_mini.next_habit(m.rule,now()) end as alarm) n
     on conflict (telegram_id,meeting_id) do update set
-      starts=excluded.starts, due=excluded.due, repeat_rule=excluded.repeat_rule, sent=false, attempts=0
-    where r.starts <> excluded.starts or r.repeat_rule is distinct from excluded.repeat_rule
-       or (not r.sent and r.attempts=0 and r.due <> excluded.due)`
+      starts=excluded.starts, due=excluded.due, repeat_rule=excluded.repeat_rule, sent=false, attempts=0, lease_until=null
+    where r.repeat_rule is distinct from excluded.repeat_rule
+       or ((r.starts <> excluded.starts or (not r.sent and r.attempts=0 and r.due <> excluded.due))
+         and not (r.repeat_rule is not null and not r.sent and r.due<=now() and r.starts>now()))`
 }
 
 export async function sharing(db, input) {
@@ -164,10 +181,14 @@ export async function authorize(db, token, login, input) {
       if (row.busy) return {error:409}
     }
   }
-  const schedule = input.action === 'save' && input.workspace ? reminders(input.workspace) : []
-  if (schedule.length > 100) return { error: 422 }
+  const schedule = input.action === 'save' && input.workspace ? reminders(input.workspace, Date.now(), input.zone) : []
+  if (schedule.filter(item=>!item.rule).length > 100) return { error: 422 }
   const result = await access(db, id, login ? { action: 'read' } : input)
   if (input.action === 'save' && !result.error) await syncReminders(db, id, schedule)
+  // Refresh only habit schedules on launch. Never rewrite a workspace or reset a due task.
+  if (login && input.zone && result.workspace) {
+    await syncReminders(db,id,habitReminders(result.workspace,Date.now(),input.zone),true)
+  }
   let notifications
   if (login || input.action === 'read') {
     const [state] = await db`select status in ('ready','no_avatar') and last_tick > now() - interval '5 minutes' as ready from personal_os_mini.bot_state`

@@ -56,7 +56,7 @@ export function reply(update) {
   const messages = {
     link:'<b>Одноразовая ссылка</b>\nВыберите время в приложении или отправьте команду по Москве в формате <code>/link ДД.ММ.ГГГГ ЧЧ:ММ 30</code>. Последнее число — длительность в минутах.',
     shared:'<b>Совместные задачи</b>\nВведите @username в приложении. Общая задача появится у обоих после принятия.',
-    reminders:'<b>Уведомления</b>\nНастройте разовое напоминание о задаче или время привычки по дням её расписания. /stop отключает доставку, /alerts включает её.',
+    reminders:'<b>Уведомления</b>\nНажмите колокольчик в задаче, чтобы выбрать дату и время. О невыполненных привычках напомню в 12:00 и 18:00 по вашему времени. Отключить каждую категорию можно в настройках. /stop отключает доставку, /alerts включает её.',
     start: '<b>С чего начнём?</b>\nОткройте план на сегодня или добавьте встречу. В календаре можно выбрать, за сколько минут напомнить о ней.',
     help: '<b>С чего начать</b>\n/link — ссылка для записи\n/shared — совместные задачи\n/reminders — напоминания\n/meeting — создать встречу и выбрать напоминание\n/meetings — посмотреть или отменить встречу\n/alerts — снова разрешить уведомления\n/stop — отключить их\n\nВводите личные данные только в приложении. Бот не просит код входа, пароль или токен.',
     meeting: '<b>Новая встреча</b>\nВыберите дату, время и напоминание. Контакты заполнять необязательно. Гостю ничего не отправится.',
@@ -101,10 +101,11 @@ export function parseSlot(text) {
 
 const alerts = {
   task:['⏰ Пора вернуться к задаче.', 'tasks'],
-  habit:['🌱 Время для привычки.', 'habits'],
+  habit:['🌱 На сегодня остались привычки. Откройте список, чтобы отметить выполненные.', 'habits'],
   invite:['Вам предложили совместную задачу. Проверьте приглашение.', 'shared'],
   accepted:['Приглашение к задаче принято.', 'shared'],
   closed:['Совместная задача закрыта или приглашение отклонено.', 'shared'],
+  confirmed:['Вы записаны на встречу. Время и детали доступны в календаре.', 'meetings'],
   booked:['Гость подтвердил запись на встречу.', 'meetings'],
   cancelled:['Встреча по ссылке отменена.', 'meetings'],
 }
@@ -114,8 +115,12 @@ export function reminder(row, now=Date.now()) {
   const alert = alerts[kind==='event'?event:kind]
   if (Array.isArray(alert)) {
     const target=button(alert[1])
-    if (['task','habit'].includes(kind) && /^[a-z0-9-]{1,80}$/i.test(event)) {
+    if ((kind==='task'||(kind==='habit' && !event?.startsWith('daily-'))) && /^[a-z0-9-]{1,80}$/i.test(event)) {
       target.web_app.url=app+'?view='+(kind==='task'?'alarm_':'habit_')+event
+    }
+    const item = row.meeting_id.split(':')[2]
+    if (kind==='event' && /^[a-f0-9-]{36}$/.test(item) && ['invite','accepted','confirmed','booked'].includes(event)) {
+      target.web_app.url=app+'?view='+(['invite','accepted'].includes(event)?'task_':'book_')+item
     }
     return {chat_id:row.telegram_id,text:alert[0],reply_markup:{inline_keyboard:[[target]]}}
   }
@@ -185,28 +190,28 @@ export function botHandler(sql, token, send) {
       await tx`delete from personal_os_mini.bot_updates where seen_at < now()-interval '2 days'`
       await tx`with next as (
         select telegram_id,meeting_id,personal_os_mini.next_habit(repeat_rule,now()) as alarm
-        from personal_os_mini.reminders where repeat_rule is not null and (sent or starts<=now() or attempts>=3))
-        update personal_os_mini.reminders r set sent=false,attempts=0,due=n.alarm,starts=n.alarm+interval '1 hour'
+        from personal_os_mini.reminders where repeat_rule is not null and (sent or starts<=now() or (attempts>=3 and lease_until<=now())))
+        update personal_os_mini.reminders r set sent=false,attempts=0,lease_until=null,due=n.alarm,starts=n.alarm+interval '1 hour'
         from next n where n.telegram_id=r.telegram_id and n.meeting_id=r.meeting_id and n.alarm is not null`
       await tx`delete from personal_os_mini.reminders where starts <= now() and repeat_rule is null`
       await tx`update personal_os_mini.bot_state set last_tick=now()`
     })
     const due = await db(tx=>tx`with batch as (
         select telegram_id,meeting_id from personal_os_mini.reminders r where not sent and attempts<3
-        and due<=now() and starts>now() and not exists
+        and (lease_until is null or lease_until<=now()) and due<=now() and starts>now() and not exists
           (select 1 from personal_os_mini.muted m where m.telegram_id=r.telegram_id)
         order by due limit 15 for update skip locked)
-      update personal_os_mini.reminders r set sent=true,attempts=attempts+1
+      update personal_os_mini.reminders r set lease_until=now()+interval '30 seconds',attempts=attempts+1
         from batch where r.telegram_id=batch.telegram_id and r.meeting_id=batch.meeting_id
-        returning r.telegram_id::text,r.meeting_id,r.starts`)
+        returning r.telegram_id::text,r.meeting_id,r.starts,r.lease_until::text as lease`)
     await Promise.all(due.map(async row=>{
       const msg = reminder(row)
       if (!msg) return
-      try { await api('sendMessage',msg) }
-      catch {
-        await db(tx=>tx`update personal_os_mini.reminders set sent=false where telegram_id=${row.telegram_id}
-          and meeting_id=${row.meeting_id} and starts=${row.starts}`)
-      }
+      // Failed requests stay unsent. The lease expires even if this worker stops mid-request.
+      try { await api('sendMessage',msg) } catch { return }
+      await db(tx=>tx`update personal_os_mini.reminders set sent=true,lease_until=null
+        where telegram_id=${row.telegram_id} and meeting_id=${row.meeting_id}
+          and lease_until=${row.lease}::timestamptz`)
     }))
     return 204
   }
@@ -229,9 +234,12 @@ export function botHandler(sql, token, send) {
           on conflict do nothing returning 1`
         if (!rows.length) return false
         const id = action.message.chat_id
+        const username=input.message.from.username
+        const tag=typeof username==='string' && /^[a-z0-9_]{4,32}$/i.test(username) ? username.toLowerCase() : null
+        await tx`select set_config('pos.account',${String(id)},true)`
+        await tx`select personal_os_mini.register_chat(${tag})`
         if (action.slot) {
           const {starts,minutes,label}=action.slot
-          await tx`select set_config('pos.account',${String(id)},true)`
           const [row]=await tx`select personal_os_mini.new_slot(${starts},${minutes}) as key`
           action.message.text=row.key
             ? '<b>'+label+' · '+minutes+' мин</b>\nОтправьте ссылку одному гостю. Записаться сможет первый подтвердивший.\nhttps://t.me/personalos_posbot?start=book_'+row.key

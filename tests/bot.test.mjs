@@ -84,10 +84,37 @@ test('completed tasks and inactive alarms stay private, habits honor weekdays an
   const task={id:'abc',title:'private',notify_at:new Date(now+60000).toISOString()}
   const habit={id:'h',name:'private',schedule:'custom',schedule_days:[1,3],notify_zone:'Europe/Moscow',notify_time:'10:00'}
   const result=reminders({tasks:[task,{...task,id:'def',status:'done'}],habits:[habit],
-    habit_completions:[{habit_id:'h',date:'2026-12-14'}]},now)
-  assert.deepEqual(result.map(r=>r.id),['task:abc','habit:h'])
+    habit_completions:[{habit_id:'h',date:'2026-12-14'}]},now,'Europe/Moscow')
+  assert.deepEqual(result.map(r=>r.id),['task:abc','habit:daily-12','habit:daily-18'])
   assert.deepEqual(result[1].rule.skip,['2026-12-14'])
   assert.deepEqual(result[1].rule.days,[1,3])
   assert.ok(!JSON.stringify(result).includes('private'))
   for(const item of result)assert.ok(reminder({meeting_id:item.id,telegram_id:'123'}).reply_markup)
+})
+
+test('habit digests are automatic and independent of task alerts',()=>{
+  const now=Date.parse('2026-12-14T06:00:00Z')
+  const workspace={habits:[{id:'one'},{id:'two'}],habit_completions:[{habit_id:'one',date:'2026-12-14'}],
+    tasks:[{id:'three',notify_at:new Date(now+7200000).toISOString()}]}
+  const get=opts=>reminders({...workspace,reminder_settings:opts},now,'Asia/Tokyo')
+  const daily=get({tasks:false})
+  assert.deepEqual(daily.map(r=>r.rule.time),['12:00','18:00'])
+  assert.deepEqual(daily[0].rule.skip,[])
+  assert.equal(daily[1].rule.zone,'Asia/Tokyo')
+  assert.deepEqual(get({habits:false}).map(r=>r.id),['task:three'])
+  assert.deepEqual(get({habits:false,tasks:false}),[])
+  workspace.habit_completions.push({habit_id:'two',date:'2026-12-14'})
+  assert.deepEqual(get({})[2].rule.skip,['2026-12-14'])
+  workspace.habits=[]
+  assert.equal(get({}).length,1)
+})
+
+test('booking confirmations and task invitations open the correct item for each participant',()=>{
+  const key='12345678-4321-4444-8040-123456789012'
+  for (const [type,target] of [['invite','task'],['accepted','task'],['booked','book'],['confirmed','book']]) {
+    const row={meeting_id:'event:'+type+':'+key,telegram_id:'100'}
+    const msg=reminder(row)
+    assert.equal(msg.chat_id,'100')
+    assert.ok(msg.reply_markup.inline_keyboard[0][0].web_app.url.endsWith('?view='+target+'_'+key))
+  }
 })
