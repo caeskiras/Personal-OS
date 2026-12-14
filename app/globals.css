@@ -160,9 +160,10 @@ html[data-mobile-viewport] .os-shell :is(input, textarea, [contenteditable="true
   scroll-margin-block: 12px;
   font-size: max(16px, 1rem);
 }
-@media (min-width: 768px) {
-  html[data-mobile-viewport] .os-shell .fixed.md\:relative {
+@media (min-width: 1024px) {
+  html:is([data-mobile-viewport],[data-telegram]) .os-shell .fixed.lg\:relative.lg\:inset-auto {
     top: auto;
+    bottom: auto;
     height: 100%;
   }
 }

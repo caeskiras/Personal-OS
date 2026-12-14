@@ -997,7 +997,7 @@ export default function HomeScreen() {
            - Calendar widget: 2 cols × 2 rows (prominently larger)
            - grid-auto-flow: dense fills gaps when modules are disabled */
         <div
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3"
           style={{ gridAutoFlow: 'dense', gridAutoRows: '160px' }}
         >
           {widgetModules.map(id => {

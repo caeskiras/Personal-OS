@@ -2,13 +2,13 @@
 
 import { useEffect, useState, useRef } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
-import { Home, LayoutGrid, BarChart3, Settings, Menu, X } from 'lucide-react'
+import { Home, LayoutGrid, BarChart3, Settings, Menu, Maximize2, Minimize2, X } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
 import { useOS } from '../../lib/store'
 import { getModuleById } from '../../lib/modules'
 import { MODULE_ICONS } from '../../lib/moduleIcons'
 import ProfilePanel from './ProfilePanel'
-import { useTelegram } from './TelegramProvider'
+import { useTelegram, useTelegramScreen } from './TelegramProvider'
 import { bindMobileViewport } from '../../lib/mobile-viewport.mjs'
 
 // Nav items styled like module icons: each has its own accent color
@@ -28,6 +28,14 @@ export default function OSLayout({ children, activeRoute, showLocalNotice = fals
   const [drawerOpen,  setDrawerOpen]  = useState(false)
   const currentPath = activeRoute || pathname
   const telegram = useTelegram()
+  const screen = useTelegramScreen()
+  const screenLabel = screen?.active ? 'Выйти из полного экрана' : 'На весь экран'
+  const ScreenIcon = screen?.active ? Minimize2 : Maximize2
+  const screenButton = screen && <button type="button" disabled={screen.pending}
+    className="flex items-center justify-center gap-2 min-w-10 min-h-10 rounded-xl text-sm text-text hover:bg-surface-2 disabled:opacity-50"
+    title={screenLabel} aria-label={screenLabel} onClick={screen.toggle}>
+    <ScreenIcon size={17}/><span className="hidden lg:inline">{screen.active?'В окно':screenLabel}</span>
+  </button>
 
   useEffect(() => bindMobileViewport(telegram), [telegram])
 
@@ -128,7 +136,7 @@ export default function OSLayout({ children, activeRoute, showLocalNotice = fals
         </div>
         {/* Close X — mobile drawer only */}
         <button
-          className="md:hidden ml-2 p-1.5 rounded-lg text-text-7 hover:text-text hover:bg-surface-2 transition-colors shrink-0"
+          className="lg:hidden ml-2 p-1.5 rounded-lg text-text-7 hover:text-text hover:bg-surface-2 transition-colors shrink-0"
           onClick={() => setDrawerOpen(false)}
           aria-label="Закрыть меню"
         >
@@ -235,15 +243,16 @@ export default function OSLayout({ children, activeRoute, showLocalNotice = fals
   return (
     <div className="os-shell flex h-[100dvh] bg-bg text-text overflow-hidden" style={{ WebkitOverflowScrolling: 'touch' }}>
 
-      {/* ── Desktop sidebar: always visible on md+ ─────────────── */}
-      <aside className="hidden md:flex w-56 flex-col border-r border-border bg-surface/50 shrink-0">
+      {/* ── Desktop sidebar: always visible on lg+ ─────────────── */}
+      <aside className="hidden lg:flex w-56 flex-col border-r border-border bg-surface/50 shrink-0">
+        {screenButton && <div className="px-5 py-2 border-b border-border">{screenButton}</div>}
         {sidebarNav}
       </aside>
 
       {/* ── Mobile: backdrop + slide-in drawer ──────────────────── */}
       <div
         className={`fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px]
-          transition-opacity duration-300 md:hidden
+          transition-opacity duration-300 lg:hidden
           ${drawerOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
         onClick={() => setDrawerOpen(false)}
         aria-hidden
@@ -251,7 +260,7 @@ export default function OSLayout({ children, activeRoute, showLocalNotice = fals
       <aside
         className={`fixed inset-y-0 left-0 z-50 w-64 flex flex-col
           bg-panel border-r border-border
-          transition-transform duration-300 ease-in-out md:hidden
+          transition-transform duration-300 ease-in-out lg:hidden
           ${drawerOpen ? 'translate-x-0' : '-translate-x-full'}`}
         aria-label="Навигация"
       >
@@ -261,8 +270,8 @@ export default function OSLayout({ children, activeRoute, showLocalNotice = fals
       {/* ── Content area: topbar (mobile) + page ─────────────────── */}
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
 
-        {/* Mobile topbar — hidden on md+ */}
-        <header className="flex md:hidden items-center gap-3 px-4 h-14 border-b border-border bg-surface/80 backdrop-blur-sm shrink-0">
+        {/* Mobile topbar — hidden on lg+ */}
+        <header className="flex lg:hidden items-center gap-3 px-4 h-14 border-b border-border bg-surface/80 backdrop-blur-sm shrink-0">
           <button
             onClick={() => setDrawerOpen(true)}
             className="p-2 -ml-1 rounded-xl text-text-6 hover:text-text hover:bg-surface-2 transition-colors"
@@ -276,7 +285,9 @@ export default function OSLayout({ children, activeRoute, showLocalNotice = fals
               : <div className="w-6 h-6 rounded-md bg-accent flex items-center justify-center text-xs font-bold text-white shrink-0">P</div>}
             <span className="font-semibold text-sm text-text">Personal OS</span>
           </div>
+          <div className="ml-auto">{screenButton}</div>
         </header>
+        {screen?.error && <div role="status" className="px-4 py-2 text-sm text-subtle">{screen.error}</div>}
 
         <main key={currentPath} className="flex-1 overflow-y-auto" style={{ paddingBottom: telegram ? 0 : 'env(safe-area-inset-bottom)' }}>
           {showLocalNotice && currentPath === '/home' && (
@@ -287,7 +298,7 @@ export default function OSLayout({ children, activeRoute, showLocalNotice = fals
           {children}
         </main>
         {telegram && (
-          <nav aria-label="Быстрый переход" className="grid grid-cols-4 md:hidden shrink-0 border-t border-border bg-panel">
+          <nav aria-label="Быстрый переход" className="grid grid-cols-4 lg:hidden shrink-0 border-t border-border bg-panel">
             {NAV_ITEMS.map(({ path, Icon, label }) => {
               const active = path === currentPath || currentPath.startsWith(path + '/')
               return (

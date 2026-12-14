@@ -2,6 +2,8 @@
 
 [Open the Mini App](https://t.me/personalos_posbot?startapp) or use **Открыть** in the bot chat after pressing **Старт**. The chat button and profile launch the same [static workspace](https://caeskiras.github.io/Personal-OS/app/).
 
+On desktop and tablet clients with Telegram Mini Apps 8.0 or later, the app requests fullscreen on first launch. The client can decline the request. Use the expand or exit control in the header or sidebar to change the preference for this browser profile. Phones keep the normal expanded view.
+
 ## Accounts and storage
 
 In Telegram the Mini App exchanges a signed launch with Supabase `pos-sync` over HTTPS. The function checks [Telegram's Ed25519 signature](https://core.telegram.org/bots/webapps#validating-data-for-third-party-use), bot ID and a five-minute timestamp window. Only the verified Telegram ID selects the workspace. The browser creates a random session secret in memory. Postgres keeps only digests, blocks a second session for the same launch and expires access within one hour. Reopen from the bot for a new session. Settings can revoke all Personal OS sessions. Other devices lock on their next server check. The separate web account is unchanged.
