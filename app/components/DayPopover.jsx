@@ -4,16 +4,7 @@ import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { X, ExternalLink } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-
-// ─── Date helpers ─────────────────────────────────────────────────────────────
-
-const MONTHS_G   = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря']
-const WEEKDAYS_F = ['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье']
-
-function fmtDate(date) {
-  const dow = (date.getDay() + 6) % 7
-  return `${WEEKDAYS_F[dow]}, ${date.getDate()} ${MONTHS_G[date.getMonth()]} ${date.getFullYear()}`
-}
+import { formatFullDate } from './MonthCalendar'
 
 function fmtMoney(n) {
   return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(Math.abs(n))
@@ -108,6 +99,8 @@ export default function DayPopover({ date, dateStr, today, anchor, dayData, onCl
 
       <div
         ref={ref}
+        role="dialog"
+        aria-label={formatFullDate(date)}
         style={boxStyle}
         className={
           isMobile
@@ -125,7 +118,7 @@ export default function DayPopover({ date, dateStr, today, anchor, dayData, onCl
         {/* Header */}
         <div className="flex items-start justify-between gap-2 px-4 py-3 border-b border-border-1 shrink-0">
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-text leading-tight">{fmtDate(date)}</p>
+            <p className="text-sm font-semibold text-text leading-tight">{formatFullDate(date)}</p>
             {dateStr === today && (
               <span className="inline-block mt-1 text-[10px] bg-[#6c63ff]/20 text-[#6c63ff] px-2 py-0.5 rounded-full font-medium">
                 Сегодня
@@ -133,6 +126,9 @@ export default function DayPopover({ date, dateStr, today, anchor, dayData, onCl
             )}
           </div>
           <button
+            type="button"
+            autoFocus
+            aria-label="Закрыть"
             onClick={onClose}
             className="p-1 rounded-lg text-text-7 hover:text-text hover:bg-muted/20 transition-colors shrink-0"
           >
