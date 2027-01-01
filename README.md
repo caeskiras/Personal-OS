@@ -2,13 +2,13 @@
 
 Plan a day, track a routine and review the week in one dashboard. Personal OS brings tasks, habits, focus sessions and personal records together in a Russian-language web app built with Next.js and Supabase.
 
-[Open the live demo](https://caeskiras.github.io/Personal-OS/) · [Run offline](#try-the-demo) · [Contribute](CONTRIBUTING.md) · [Release notes](CHANGELOG.md) · [MIT license](LICENSE)
+[Run offline](#try-the-demo) · [Contribute](CONTRIBUTING.md) · [Release notes](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Personal OS in dark mode with today's tasks, habits, calendar and focus time](docs/images/today.png)
 
 ## Try the demo
 
-**No account, database or API keys required.** [Download the standalone HTML](https://github.com/caeskiras/Personal-OS/releases/download/v0.2.0/personal-os.html) from the [v0.2.0 release](https://github.com/caeskiras/Personal-OS/releases/tag/v0.2.0) and open it in a browser. Or build the same file locally with Node.js 22.12+ and npm.
+**No account, database or API keys required.** Build the demo locally with Node.js 22.12+ and npm.
 
 ```sh
 git clone https://github.com/caeskiras/Personal-OS.git
