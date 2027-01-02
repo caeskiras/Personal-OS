@@ -9,6 +9,11 @@ export const WEEKDAYS_F = ['Понедельник','Вторник','Среда
 
 // ─── Shared date helpers ───────────────────────────────────────────────────────
 
+export function formatFullDate(date) {
+  const dow = (date.getDay() + 6) % 7
+  return `${WEEKDAYS_F[dow]}, ${date.getDate()} ${MONTHS_G[date.getMonth()]} ${date.getFullYear()}`
+}
+
 export function localStr(d) {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
 }
@@ -48,7 +53,7 @@ export function getMonthCells(year, month) {
 //   year, month  — calendar month to render
 //   dayMap       — Map<'YYYY-MM-DD', CalendarEvent[]>
 //   today        — 'YYYY-MM-DD' string for today highlight
-//   onDayClick   — (date: Date) => void
+//   onDayClick   — (date: Date, button: HTMLButtonElement) => void
 
 export default function CompactMonthCalendar({ year, month, dayMap, today, onDayClick }) {
   const cells = getMonthCells(year, month)
@@ -76,10 +81,14 @@ export default function CompactMonthCalendar({ year, month, dayMap, today, onDay
           const extra   = events.length - 4
 
           return (
-            <div
+            <button
               key={ds}
-              onClick={(e) => onDayClick?.(date, e.currentTarget.getBoundingClientRect())}
-              className={`h-9 flex flex-col items-center justify-start pt-1 rounded-md cursor-pointer transition-colors ${
+              type="button"
+              aria-label={`${formatFullDate(date)}, событий: ${events.length}`}
+              aria-current={isToday ? 'date' : undefined}
+              aria-haspopup="dialog"
+              onClick={(e) => onDayClick?.(date, e.currentTarget)}
+              className={`h-9 flex flex-col items-center justify-start pt-1 rounded-md cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
                 isToday
                   ? 'bg-[#6c63ff]/10 hover:bg-[#6c63ff]/15'
                   : 'hover:bg-surface-2'
@@ -89,7 +98,7 @@ export default function CompactMonthCalendar({ year, month, dayMap, today, onDay
                 {date.getDate()}
               </span>
               {events.length > 0 && (
-                <div className="flex flex-wrap gap-[2px] mt-0.5 justify-center max-w-full px-0.5">
+                <span aria-hidden="true" className="flex flex-wrap gap-[2px] mt-0.5 justify-center max-w-full px-0.5">
                   {dots.map(ev => (
                     <span
                       key={ev.id}
@@ -100,9 +109,9 @@ export default function CompactMonthCalendar({ year, month, dayMap, today, onDay
                   {extra > 0 && (
                     <span className="text-[7px] text-text-7 leading-none self-center">+{extra}</span>
                   )}
-                </div>
+                </span>
               )}
-            </div>
+            </button>
           )
         })}
       </div>

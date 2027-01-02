@@ -784,6 +784,7 @@ function CalendarWidget() {
   const [current,      setCurrent]      = useState(() => new Date())
   const [selectedDate, setSelectedDate] = useState(null)
   const [anchorRect,   setAnchorRect]   = useState(null)
+  const dayButtonRef = useRef(null)
 
   // Load primary data
   useEffect(() => {
@@ -863,15 +864,22 @@ function CalendarWidget() {
 
   const goToday = (e) => { e.stopPropagation(); setCurrent(new Date()) }
 
-  const handleDayClick = useCallback((date, rect) => {
+  const handleDayClick = useCallback((date, button) => {
+    dayButtonRef.current = button
     setSelectedDate(date)
-    setAnchorRect(rect)
+    setAnchorRect(button.getBoundingClientRect())
     loadExtra()
   }, [loadExtra])
 
   const closePopover = useCallback(() => {
+    const button = dayButtonRef.current
+    dayButtonRef.current = null
     setSelectedDate(null)
     setAnchorRect(null)
+    // An outside mousedown may move focus to another control after we close.
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) button?.focus({ preventScroll: true })
+    })
   }, [])
 
   // Compact skeleton
